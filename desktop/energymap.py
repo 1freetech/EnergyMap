@@ -1,4 +1,4 @@
-"""EnergyMap Python desktop edition. Read-only atlas for vetted source records.
+"""EnergyMap Python desktop edition. Read-only global atlas in the BitcoinVersus.tech style.
 
 The reviewed repository datasets are bundled unchanged. Capacity (MW) is not
 energy generation (MWh); proposed data-center loads are not operating plants.
@@ -21,6 +21,85 @@ from uuid import uuid4
 # Native map renderer is included here so a single-script launch from a Windows ZIP
 # preview cannot fail because desktop/atlas_view.py was not extracted.
 MAP_MODES = ("United States", "World globe")
+
+# BitcoinVersus.tech house style (from the live site's theme presets):
+# base #060b05, contrast #36fa07, primary #4bfa00, monospace
+# "Anonymous Pro" / "Courier Prime". Tk falls back to an installed
+# monospace face when those fonts are not present.
+BV_BG = "#060b05"
+BV_PANEL = "#0b1509"
+BV_GREEN = "#36fa07"
+BV_PRIMARY = "#4bfa00"
+BV_DIM = "#1f6e0c"
+BV_FAINT = "#123d08"
+BV_AMBER = "#ffb000"
+BV_SELECTED = "#eaff6b"
+BV_FONT_CANDIDATES = ("Anonymous Pro", "Courier Prime", "Consolas", "Menlo",
+                      "DejaVu Sans Mono", "Liberation Mono", "Courier New", "Courier")
+BV_FONT = "Courier"
+
+
+def pick_font(root, candidates=BV_FONT_CANDIDATES):
+    """First installed monospace face from the site's font stack."""
+    try:
+        from tkinter import font as tkfont
+        installed = {name.casefold(): name for name in tkfont.families(root)}
+    except tk.TclError:
+        return candidates[-1]
+    for name in candidates:
+        if name.casefold() in installed:
+            return installed[name.casefold()]
+    return candidates[-1]
+
+
+def apply_bitcoinversus_theme(root):
+    """Dark terminal-green ttk theme matching bitcoinversus.tech."""
+    global BV_FONT
+    BV_FONT = pick_font(root)
+    body, bold = (BV_FONT, 10), (BV_FONT, 10, "bold")
+    root.configure(bg=BV_BG)
+    style = ttk.Style(root)
+    try:
+        style.theme_use("clam")
+    except tk.TclError:
+        pass
+    style.configure(".", background=BV_BG, foreground=BV_GREEN, fieldbackground=BV_BG,
+                    font=body, bordercolor=BV_DIM, lightcolor=BV_BG, darkcolor=BV_BG,
+                    troughcolor=BV_PANEL, selectbackground=BV_GREEN,
+                    selectforeground=BV_BG, insertcolor=BV_GREEN, focuscolor=BV_GREEN)
+    style.configure("TFrame", background=BV_BG)
+    style.configure("TLabel", background=BV_BG, foreground=BV_GREEN, font=body)
+    style.configure("Heading.TLabel", foreground=BV_PRIMARY, font=(BV_FONT, 10, "bold"))
+    style.configure("TButton", background=BV_GREEN, foreground=BV_BG, font=bold,
+                    borderwidth=0, padding=(10, 3), relief="flat")
+    style.map("TButton", background=[("pressed", BV_DIM), ("active", BV_PRIMARY)],
+              foreground=[("disabled", BV_DIM)])
+    style.configure("TEntry", fieldbackground=BV_BG, foreground=BV_GREEN,
+                    insertcolor=BV_GREEN, bordercolor=BV_DIM)
+    style.configure("TCombobox", fieldbackground=BV_BG, background=BV_PANEL,
+                    foreground=BV_GREEN, arrowcolor=BV_GREEN, bordercolor=BV_DIM)
+    style.map("TCombobox", fieldbackground=[("readonly", BV_BG)],
+              foreground=[("readonly", BV_GREEN)], selectbackground=[("readonly", BV_BG)],
+              selectforeground=[("readonly", BV_PRIMARY)])
+    root.option_add("*TCombobox*Listbox.background", BV_BG)
+    root.option_add("*TCombobox*Listbox.foreground", BV_GREEN)
+    root.option_add("*TCombobox*Listbox.selectBackground", BV_GREEN)
+    root.option_add("*TCombobox*Listbox.selectForeground", BV_BG)
+    root.option_add("*TCombobox*Listbox.font", body)
+    style.configure("Treeview", background=BV_BG, fieldbackground=BV_BG,
+                    foreground=BV_GREEN, rowheight=22, font=body, bordercolor=BV_DIM)
+    style.map("Treeview", background=[("selected", BV_GREEN)],
+              foreground=[("selected", BV_BG)])
+    style.configure("Treeview.Heading", background=BV_GREEN, foreground=BV_BG,
+                    font=bold, relief="flat", bordercolor=BV_BG)
+    style.map("Treeview.Heading", background=[("active", BV_PRIMARY)])
+    for orient in ("Vertical", "Horizontal"):
+        style.configure(f"{orient}.TScrollbar", background=BV_FAINT, troughcolor=BV_BG,
+                        arrowcolor=BV_GREEN, bordercolor=BV_BG)
+        style.map(f"{orient}.TScrollbar", background=[("active", BV_DIM)])
+    style.configure("TPanedwindow", background=BV_FAINT)
+    style.configure("Sash", sashthickness=5, gripcount=0, background=BV_FAINT)
+    return BV_FONT
 
 
 def rings_from_features(geojson):
@@ -101,7 +180,7 @@ class AtlasMap(ttk.Frame):
         self.note = tk.StringVar(value="Real boundaries • Approximate source coordinates")
         controls = ttk.Frame(self)
         controls.pack(fill="x", pady=(2, 5))
-        ttk.Label(controls, text="GEOGRAPHIC ATLAS", font=("Segoe UI", 10, "bold")).pack(
+        ttk.Label(controls, text="> GEOGRAPHIC ATLAS", style="Heading.TLabel").pack(
             anchor="w", padx=2
         )
         # Keep the atlas tools on their own line so the right pane does not
@@ -115,7 +194,8 @@ class AtlasMap(ttk.Frame):
         self.spin_button = ttk.Button(toolbar, text="Spin globe", command=self.toggle_spin, width=11)
         self.spin_button.pack(side="left", padx=(0, 4))
         ttk.Button(toolbar, text="Reset", command=self.reset_map, width=6).pack(side="left")
-        self.canvas = tk.Canvas(self, bg="#e5f1f5", highlightthickness=0, height=400)
+        self.canvas = tk.Canvas(self, bg=BV_BG, highlightthickness=1,
+                                highlightbackground=BV_DIM, height=400)
         self.canvas.pack(fill="both", expand=True)
         self.canvas.bind("<Configure>", self._on_map_resize)
         self.canvas.bind("<ButtonPress-1>", self.mouse_down)
@@ -244,7 +324,7 @@ class AtlasMap(ttk.Frame):
     def _draw_united_states(self, c, w, h):
         bounds = (-125.0, 24.0, -66.0, 50.0)
         screen = self._viewport(w, h)
-        c.create_rectangle(0, 0, w, h, fill="#e7f1f6", outline="")
+        c.create_rectangle(0, 0, w, h, fill=BV_BG, outline="")
         for state, ring in self.states:
             if state in ("Alaska", "Hawaii"):
                 continue
@@ -254,15 +334,15 @@ class AtlasMap(ttk.Frame):
                     coords.extend(self._position(lon, lat, bounds, screen))
             if len(coords) >= 6:
                 chosen = state == self.focus_state
-                c.create_polygon(coords, fill="#c4dfd5" if not chosen else "#f5d788",
-                                 outline="#7a9b9e" if not chosen else "#a27d30", width=1)
+                c.create_polygon(coords, fill=BV_FAINT if not chosen else BV_DIM,
+                                 outline=BV_DIM if not chosen else BV_PRIMARY, width=1)
         # Alaska and Hawaii are real geographic polygons displayed as standard insets.
         inset_y = h - 69
         alaska_box = (max(18, screen[0]), inset_y, max(18, screen[0]) + 112, h - 10)
         hawaii_box = (alaska_box[2] + 10, inset_y, alaska_box[2] + 88, h - 10)
         for name, box, inset_bounds in (("Alaska", alaska_box, (-179, 50, -129, 72)),
                                        ("Hawaii", hawaii_box, (-161.5, 18, -154, 23))):
-            c.create_rectangle(*box, fill="#daecf1", outline="#8eb5c1", width=1)
+            c.create_rectangle(*box, fill=BV_PANEL, outline=BV_DIM, width=1)
             for state, ring in self.states:
                 if state != name:
                     continue
@@ -271,10 +351,10 @@ class AtlasMap(ttk.Frame):
                     if inset_bounds[0] <= lon <= inset_bounds[2] and inset_bounds[1] <= lat <= inset_bounds[3]:
                         pieces.extend(self._position(lon, lat, inset_bounds, box))
                 if len(pieces) >= 6:
-                    c.create_polygon(pieces, fill="#c4dfd5" if self.focus_state != name else "#f5d788",
-                                     outline="#648d96")
+                    c.create_polygon(pieces, fill=BV_FAINT if self.focus_state != name else BV_DIM,
+                                     outline=BV_DIM)
             c.create_text(box[0] + 5, box[1] + 7, text=name[:2].upper(), anchor="w",
-                          fill="#38596a", font=("Segoe UI", 8, "bold"))
+                          fill=BV_GREEN, font=(BV_FONT, 8, "bold"))
         for key, row in self.visible.items():
             loc = self._coordinates(row)
             if loc is None:
@@ -290,7 +370,7 @@ class AtlasMap(ttk.Frame):
                 continue
             self._pin(c, x, y, key)
         c.create_text(w - 10, h - 13, text="Source: PublicaMundi U.S. state outlines",
-                      anchor="e", fill="#536c79", font=("Segoe UI", 8))
+                      anchor="e", fill=BV_DIM, font=(BV_FONT, 8))
 
     @staticmethod
     def _coordinates(row):
@@ -317,18 +397,18 @@ class AtlasMap(ttk.Frame):
                 x += math.cos(theta) * radius
                 y += math.sin(theta) * radius
         r = 6.5 if selected else 4.3
-        fill = "#ffd166" if selected else "#fff6e8" if approximate else "#007e8e"
-        outline = "#a45500" if approximate else "#103b52"
+        fill = BV_SELECTED if selected else BV_BG if approximate else BV_GREEN
+        outline = BV_AMBER if approximate else "#0a3a00"
         c.create_oval(x-r, y-r, x+r, y+r, fill=fill, outline=outline,
                       width=2.1 if approximate or selected else 1)
         self.point_hits.append((x, y, key))
 
     def _draw_globe(self, c, w, h):
-        c.create_rectangle(0, 0, w, h, fill="#081e33", outline="")
+        c.create_rectangle(0, 0, w, h, fill=BV_BG, outline="")
         radius = max(50, min((w - 55) / 2, (h - 38) / 2))
         cx, cy = w / 2, h / 2
         c.create_oval(cx-radius, cy-radius, cx+radius, cy+radius,
-                      fill="#1c597a", outline="#79b6ce", width=2)
+                      fill="#04140a", outline=BV_DIM, width=2)
         def to_canvas(x, y):
             return cx + radius * x, cy - radius * y
         # Physical meridians and parallels, drawn only on the visible hemisphere.
@@ -342,9 +422,9 @@ class AtlasMap(ttk.Frame):
                 coords = []
                 for x, y in points:
                     coords.extend(to_canvas(x, y))
-                c.create_polygon(coords, fill="#c0d7b1", outline="#7baba4", width=.7)
+                c.create_polygon(coords, fill=BV_FAINT, outline=BV_DIM, width=.7)
         # Redraw the globe edge to hide any boundary strokes outside the circle.
-        c.create_oval(cx-radius, cy-radius, cx+radius, cy+radius, outline="#a5d6e6", width=2)
+        c.create_oval(cx-radius, cy-radius, cx+radius, cy+radius, outline=BV_GREEN, width=2)
         for key, row in self.visible.items():
             loc = self._coordinates(row)
             if loc is None:
@@ -354,9 +434,9 @@ class AtlasMap(ttk.Frame):
                 x, y = to_canvas(px, py)
                 self._pin(c, x, y, key)
         c.create_text(10, 12, text=f"GLOBE • {self.globe_lon:+.0f}° longitude",
-                      fill="#d9e9ef", anchor="w", font=("Segoe UI", 9, "bold"))
+                      fill=BV_GREEN, anchor="w", font=(BV_FONT, 9, "bold"))
         c.create_text(w-10, h-13, text="Natural Earth 1:110m • public domain",
-                      anchor="e", fill="#b7ced9", font=("Segoe UI", 8))
+                      anchor="e", fill=BV_DIM, font=(BV_FONT, 8))
 
     def _draw_grid_line(self, c, geographic_points, to_canvas):
         part = []
@@ -366,18 +446,23 @@ class AtlasMap(ttk.Frame):
                 part.extend(to_canvas(x, y))
             else:
                 if len(part) >= 4:
-                    c.create_line(part, fill="#2c7592", width=1)
+                    c.create_line(part, fill="#0e3108", width=1)
                 part = []
         if len(part) >= 4:
-            c.create_line(part, fill="#2c7592", width=1)
+            c.create_line(part, fill="#0e3108", width=1)
 
 
 DATA_FILES = [f"data/states-{i:02d}.json" for i in range(1, 7)]
 DATA_FILES.append("data/states-07-national.json")
 OPERATING = "data/operating-1gw.json"
-VIEWS = ("All sites", "All ≥1 GW", "Power plants", "EIA plants (2024)", "Curated plants", "Data centers", "Data centers ≥1 GW", "State rankings", "National top 25")
+US_VIEWS = ("All sites", "All ≥1 GW", "Power plants", "EIA plants (2024)", "Curated plants", "Data centers", "Data centers ≥1 GW", "State rankings", "National top 25")
+GLOBAL_VIEWS = ("Global — all sites", "Global ≥1 GW", "World power plants",
+                "World reported projects", "Country rankings")
+VIEWS = (*GLOBAL_VIEWS, *US_VIEWS)
 CATEGORY_FILTERS = ("All categories", "Power generation", "Data centers / campuses")
 ALL_STATES = "All states"
+ALL_COUNTRIES = "All countries"
+US_COUNTRY = "United States"
 FIELDS = ("name", "state", "energyType", "status", "lat", "lon",
           "capacityMW", "capacityBasis", "productionMW", "energyMWh",
           "energyPeriod", "article", "brief")
@@ -389,6 +474,11 @@ FIELDS = ("name", "state", "energyType", "status", "lat", "lon",
 DATA_PATHS = (*DATA_FILES, OPERATING)
 EIA_PATHS = tuple(f"data/eia2024-1gw-{i:02d}.json" for i in range(1, 8))
 PROJECT_LOCALITY_PATHS = tuple(f"data/project-localities-{i:02d}.json" for i in range(1, 8))
+# World layer: general-knowledge ≥1 GW plants outside the U.S. (three regional
+# parts) plus non-U.S. projects reported by BitcoinVersus.tech.
+WORLD_PLANT_PATHS = tuple(f"data/world-1gw-{i:02d}.json" for i in range(1, 4))
+WORLD_PROJECT_PATH = "data/world-reported-projects.json"
+WORLD_PATHS = (*WORLD_PLANT_PATHS, WORLD_PROJECT_PATH)
 # EIA plant identities confirmed against the 23 curated existing records.
 # Suppress duplicates ONLY in the combined view; keep sources separate.
 CURATED_EIA_CODES = frozenset({
@@ -526,6 +616,7 @@ def download_repo_data():
         load_geo_data(pending)
         load_eia_catalog(pending)
         load_project_localities(pending)
+        load_world_catalog(pending)
     except Exception:
         pending.unlink(missing_ok=True)
         raise
@@ -553,6 +644,7 @@ def recover_data(error):
                 load_geo_data(source)
                 load_eia_catalog(source)
                 load_project_localities(source)
+                load_world_catalog(source)
                 return True
             except (OSError, ValueError, zipfile.BadZipFile, UnicodeError) as exc:
                 messagebox.showerror("Download unsuccessful", str(exc), parent=root)
@@ -572,6 +664,7 @@ def recover_data(error):
             load_geo_data(chosen)
             load_eia_catalog(chosen)
             load_project_localities(chosen)
+            load_world_catalog(chosen)
             _data_store().mkdir(parents=True, exist_ok=True)
             (_data_store() / "data-source.txt").write_text(chosen, encoding="utf-8")
             return True
@@ -743,6 +836,113 @@ def load_project_localities(source=None):
         "The sourced project-locality map layer is missing. Download a fresh complete "
         "EnergyMap repository ZIP with data/project-localities-01.json through 07.json."
     )
+
+
+def _read_parts(source, paths, missing_message):
+    """Read every listed JSON part from a checkout, data folder, ZIP or frozen build."""
+    candidates = [Path(source).expanduser()] if source is not None else list(_candidate_sources())
+    for candidate in candidates:
+        candidate = Path(candidate).expanduser()
+        if candidate.is_dir():
+            root = candidate.parent if candidate.name.lower() == "data" else candidate
+            if all((root / rel).is_file() for rel in paths):
+                parts = []
+                for rel in paths:
+                    if (root / rel).stat().st_size > MAX_JSON_BYTES:
+                        raise ValueError(f"Data file too large: {rel}")
+                    parts.append(json.loads((root / rel).read_text(encoding="utf-8-sig")))
+                return parts
+        elif candidate.is_file() and (candidate.suffix.lower() == ".zip"
+                                      or zipfile.is_zipfile(candidate)):
+            try:
+                with zipfile.ZipFile(candidate) as archive:
+                    names = set(archive.namelist())
+                    prefixes = [key[:-len(paths[0])] for key in names if key.endswith(paths[0])]
+                    for prefix in prefixes:
+                        if all(prefix + rel in names for rel in paths):
+                            parts = []
+                            for rel in paths:
+                                info = archive.getinfo(prefix + rel)
+                                if info.file_size > MAX_JSON_BYTES:
+                                    raise ValueError(f"Data file too large: {rel}")
+                                parts.append(json.loads(archive.read(info).decode("utf-8-sig")))
+                            return parts
+            except zipfile.BadZipFile:
+                pass
+    raise FileNotFoundError(missing_message)
+
+
+def _valid_point(lat, lon):
+    return (isinstance(lat, (int, float)) and not isinstance(lat, bool)
+            and isinstance(lon, (int, float)) and not isinstance(lon, bool)
+            and math.isfinite(lat) and math.isfinite(lon)
+            and -90 <= lat <= 90 and -180 <= lon <= 180)
+
+
+def _validate_world_catalog(plant_parts, projects):
+    """Validate the world layer: approximate ≥1 GW plants and reported projects."""
+    plants, seen = [], set()
+    for part in plant_parts:
+        if not isinstance(part, list):
+            raise ValueError("World plant part must be a JSON array")
+        for source in part:
+            if not isinstance(source, dict):
+                raise ValueError("World plant entries must be objects")
+            ident = source.get("id")
+            if not isinstance(ident, str) or not ident.startswith("world-") or ident in seen:
+                raise ValueError("Duplicate or invalid world plant ID: " + str(ident))
+            for field in ("name", "country", "region", "energyType", "capacityBasis",
+                          "locationPrecision", "article", "sourceOrganization"):
+                if not isinstance(source.get(field), str) or not source[field].strip():
+                    raise ValueError(f"World plant {ident} missing {field}")
+            if source["country"] == US_COUNTRY:
+                raise ValueError("U.S. plants belong in the EIA/curated layers: " + ident)
+            mw = source.get("capacityMW")
+            if not (isinstance(mw, (int, float)) and not isinstance(mw, bool)
+                    and math.isfinite(mw) and mw >= 1000):
+                raise ValueError("World plant below 1,000 MW: " + ident)
+            if not _valid_point(source.get("lat"), source.get("lon")):
+                raise ValueError("Invalid coordinates for world plant " + ident)
+            if "approximate" not in source["locationPrecision"]:
+                raise ValueError("World plant location must be labelled approximate: " + ident)
+            if not source["article"].startswith("https://"):
+                raise ValueError("World plant source must be https: " + ident)
+            seen.add(ident)
+            plants.append(dict(source))
+    if not isinstance(projects, list):
+        raise ValueError(WORLD_PROJECT_PATH + " must contain a JSON array")
+    reported = []
+    for source in projects:
+        if not isinstance(source, dict):
+            raise ValueError("World project entries must be objects")
+        ident = source.get("id")
+        if not isinstance(ident, str) or not ident.startswith("world-bv-") or ident in seen:
+            raise ValueError("Duplicate or invalid world project ID: " + str(ident))
+        for field in ("name", "country", "region", "status", "capacityBasis", "brief"):
+            if not isinstance(source.get(field), str) or not source[field].strip():
+                raise ValueError(f"World project {ident} missing {field}")
+        if not str(source.get("article", "")).startswith("https://bitcoinversus.tech/"):
+            raise ValueError("World project must cite a BitcoinVersus.tech article: " + ident)
+        if source.get("recordType") not in CATEGORY_FILTERS[1:]:
+            raise ValueError("Unknown world project category: " + ident)
+        mw = source.get("capacityMW")
+        if mw is not None and not (isinstance(mw, (int, float)) and not isinstance(mw, bool)
+                                   and math.isfinite(mw) and mw >= 0):
+            raise ValueError("Invalid reported MW for " + ident)
+        lat, lon = source.get("lat"), source.get("lon")
+        if (lat is None) != (lon is None) or (lat is not None and not _valid_point(lat, lon)):
+            raise ValueError("Invalid locality reference for " + ident)
+        seen.add(ident)
+        reported.append(dict(source))
+    return (sorted(plants, key=lambda x: (-x["capacityMW"], x["name"])), reported)
+
+
+def load_world_catalog(source=None):
+    """Load the world plant and reported-project layer (four JSON files)."""
+    parts = _read_parts(source, WORLD_PATHS, (
+        "The world atlas layer is missing. Download a fresh complete EnergyMap repository "
+        "ZIP with data/world-1gw-01.json to 03.json and data/world-reported-projects.json."))
+    return _validate_world_catalog(parts[:-1], parts[-1])
 
 
 def combine_power_catalog(curated, eia):
@@ -977,15 +1177,20 @@ def assign_state_ranks(registry):
     Equal MW values share a competition-style rank (1, 1, 3).
     Unknown MW remains visible but is intentionally unranked.
     """
+    return assign_group_ranks(registry, "state", "stateRank")
+
+
+def assign_group_ranks(registry, group_field, rank_field):
+    """Competition-style MW ranks (1, 1, 3) within each value of group_field."""
     from collections import defaultdict
 
     grouped = defaultdict(list)
     for site in registry:
-        state = site.get("state")
-        if not isinstance(state, str) or not state.strip():
-            raise ValueError("Canonical site missing a state: " + str(site.get("id")))
-        grouped[state].append(site)
-    for state, entries in grouped.items():
+        group = site.get(group_field)
+        if not isinstance(group, str) or not group.strip():
+            raise ValueError(f"Canonical site missing a {group_field}: " + str(site.get("id")))
+        grouped[group].append(site)
+    for entries in grouped.values():
         previous_mw = None
         last_rank = None
         for position, site in enumerate(sorted(entries, key=_capacity_order), start=1):
@@ -993,11 +1198,21 @@ def assign_state_ranks(registry):
                 mw = site["capacityMW"]
                 if previous_mw != mw:
                     last_rank = position
-                site["stateRank"] = last_rank
+                site[rank_field] = last_rank
                 previous_mw = mw
             else:
-                site["stateRank"] = None
+                site[rank_field] = None
     return registry
+
+
+def location_label(record, view=None):
+    """State for U.S. views; country (or 'State, USA') for global views."""
+    if view in GLOBAL_VIEWS:
+        country = record.get("country") or US_COUNTRY
+        if country == US_COUNTRY and record.get("state"):
+            return f"{record['state']}, USA"
+        return country
+    return record.get("state") or record.get("country") or ""
 
 
 def build_national_top_25(projects):
@@ -1017,8 +1232,12 @@ def build_national_top_25(projects):
     return top
 
 
-def build_catalogs(rankings, curated, eia, project_localities=None):
-    """One canonical catalog with independently sourced location-reference overlays."""
+def build_catalogs(rankings, curated, eia, project_localities=None, world=None):
+    """One canonical catalog with independently sourced location-reference overlays.
+
+    The U.S. views keep their original membership; the world layer is added
+    only to the global views so U.S. state rankings remain unchanged.
+    """
     projects = reconcile_data_center_rankings(rankings)
     localities = load_project_localities() if project_localities is None else project_localities
     by_id = {p["id"]: p for p in projects}
@@ -1051,9 +1270,37 @@ def build_catalogs(rankings, curated, eia, project_localities=None):
         raise ValueError("Duplicate canonical site IDs")
     assign_state_ranks(registry)
     national_top25 = build_national_top_25(projects)
+    for row in registry:
+        row["country"] = US_COUNTRY
+        row["region"] = US_COUNTRY
+    world_plants_src, world_projects_src = load_world_catalog() if world is None else world
+    world_plants = []
+    for source in world_plants_src:
+        row = dict(source)
+        row["recordType"] = "Power generation"
+        row["capacityScope"] = "Approximate installed capacity (general-knowledge world layer)"
+        world_plants.append(row)
+    world_projects = []
+    for source in world_projects_src:
+        row = dict(source)
+        row["capacityScope"] = "As reported by BitcoinVersus.tech; metric varies by project"
+        if row.get("lat") is not None:
+            row["markerKind"] = "locality"
+            row["mapReferencePlace"] = row.get("referencePlace")
+        world_projects.append(row)
+    global_registry = [*registry, *world_plants, *world_projects]
+    global_ids = [row.get("id") for row in global_registry]
+    if len(global_ids) != len(set(global_ids)):
+        raise ValueError("Duplicate global site IDs")
+    assign_group_ranks(global_registry, "country", "countryRank")
     def qualified(rows):
         return [r for r in rows if _has_capacity(r) and r["capacityMW"] >= 1000]
     return {
+        "Global — all sites": global_registry,
+        "Global ≥1 GW": qualified(global_registry),
+        "World power plants": world_plants,
+        "World reported projects": world_projects,
+        "Country rankings": global_registry,
         "All sites": registry,
         "All ≥1 GW": qualified(registry),
         "Power plants": plants,
@@ -1075,7 +1322,8 @@ def sort_catalog(rows, column="capacity", descending=True, view=None):
     """Stable, numeric sorting; unknown MW always last in either direction."""
     if column in ("capacity", "rank"):
         rank_field = ("nationalComputedRank" if view == "National top 25"
-                      else "stateRank" if view == "State rankings" else "rank")
+                      else "stateRank" if view == "State rankings"
+                      else "countryRank" if view == "Country rankings" else "rank")
         value_field = "capacityMW" if column == "capacity" else rank_field
         valid, missing = [], []
         for row in rows:
@@ -1087,7 +1335,10 @@ def sort_catalog(rows, column="capacity", descending=True, view=None):
         valid.sort(key=lambda x: str(x.get("name", "")).casefold())
         valid.sort(key=lambda x: float(x[value_field]), reverse=descending)
         return valid + sorted(missing, key=lambda r: str(r.get("name", "")).casefold())
-    field = {"name": "name", "state": "state", "category": "recordType"}.get(column, "name")
+    if column == "state":
+        return sorted(rows, key=lambda r: (location_label(r, view).casefold(),
+                                           str(r.get("id") or "")), reverse=descending)
+    field = {"name": "name", "category": "recordType"}.get(column, "name")
     return sorted(rows, key=lambda r: (
         str((r.get("nationalName") if column == "name" and view == "National top 25"
              else None) or r.get(field) or "").casefold(),
@@ -1130,6 +1381,9 @@ def row_display_number(record, view, position):
     if view == "National top 25":
         rank = record.get("nationalComputedRank")
         return rank if rank is not None else "N/R"
+    if view == "Country rankings":
+        rank = record.get("countryRank")
+        return rank if rank is not None else "N/R"
     return position
 
 
@@ -1138,20 +1392,22 @@ class EnergyMapApp(tk.Tk):
 
     def __init__(self):
         super().__init__()
-        self.title("EnergyMap — Desktop Atlas")
+        self.title("EnergyMap — Global Energy Atlas • BitcoinVersus.Tech")
+        apply_bitcoinversus_theme(self)
         screen_w, screen_h = self.winfo_screenwidth(), self.winfo_screenheight()
         self.geometry(f"{min(1460, max(960, screen_w-70))}x{min(860, max(590, screen_h-100))}")
         self.minsize(min(960, screen_w), min(590, screen_h))
         self.rankings, self.operating = load_data()
         self.eia_catalog = load_eia_catalog()
         self.project_localities = load_project_localities()
+        self.world_catalog = load_world_catalog()
         self.catalogs = build_catalogs(self.rankings, self.operating, self.eia_catalog,
-                                       self.project_localities)
+                                       self.project_localities, self.world_catalog)
         states_geo, world_geo = load_geo_data()
         self.visible = {}
         self.view = tk.StringVar(value=VIEWS[0])
-        states = sorted({r.get("state", "") for r in self.rankings if r.get("state")})
-        self.state = tk.StringVar(value=ALL_STATES)
+        self.state = tk.StringVar(value=ALL_COUNTRIES)
+        self.region_label = tk.StringVar(value="Country")
         self.category = tk.StringVar(value=CATEGORY_FILTERS[0])
         self.sort_column = "capacity"
         self.sort_desc = True
@@ -1160,10 +1416,14 @@ class EnergyMapApp(tk.Tk):
 
         shell = ttk.Frame(self, padding=(12, 10, 12, 8))
         shell.pack(fill="both", expand=True)
-        ttk.Label(shell, text="EnergyMap  /  U.S. ENERGY INFRASTRUCTURE ATLAS",
-                  font=("Segoe UI", 15, "bold")).pack(anchor="w", pady=(0, 2))
+        # Green pill title bar, as on bitcoinversus.tech.
+        self.title_bar = tk.Canvas(shell, height=24, bg=BV_BG, highlightthickness=0)
+        self.title_bar.pack(fill="x", pady=(0, 6))
+        self.title_bar.bind("<Configure>", self._draw_title_bar)
+        ttk.Label(shell, text="EnergyMap  /  GLOBAL ENERGY INFRASTRUCTURE ATLAS",
+                  font=(BV_FONT, 15, "bold"), foreground=BV_PRIMARY).pack(anchor="w", pady=(0, 2))
         self.summary = tk.StringVar()
-        ttk.Label(shell, textvariable=self.summary, font=("Segoe UI", 9)).pack(anchor="w", pady=(0, 10))
+        ttk.Label(shell, textvariable=self.summary, font=(BV_FONT, 9)).pack(anchor="w", pady=(0, 10))
         self._update_summary()
         controls = ttk.Frame(shell)
         controls.pack(fill="x", pady=(0, 9))
@@ -1174,9 +1434,9 @@ class EnergyMapApp(tk.Tk):
                           state="readonly", width=23)
         cb.pack(side="left", padx=(6, 14))
         cb.bind("<<ComboboxSelected>>", lambda _ev: self._change_view())
-        ttk.Label(first, text="State").pack(side="left")
-        self.state_combo = ttk.Combobox(first, textvariable=self.state, values=[ALL_STATES, *states],
-                                        state="readonly", width=17)
+        ttk.Label(first, textvariable=self.region_label, width=7).pack(side="left")
+        self.state_combo = ttk.Combobox(first, textvariable=self.state, values=[ALL_COUNTRIES],
+                                        state="readonly", width=19)
         self.state_combo.pack(side="left", padx=(6, 14))
         self.state_combo.bind("<<ComboboxSelected>>", lambda _ev: self.refresh())
         ttk.Label(first, text="Search").pack(side="left")
@@ -1200,13 +1460,13 @@ class EnergyMapApp(tk.Tk):
         right = ttk.Panedwindow(self.pane, orient="vertical")
         self.pane.add(right, weight=6)
 
-        ttk.Label(left, text="PROJECTS & OPERATING PLANTS",
-                  font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(2, 8))
+        ttk.Label(left, text="> PROJECTS & OPERATING PLANTS",
+                  style="Heading.TLabel").pack(anchor="w", pady=(2, 8))
         table_frame = ttk.Frame(left)
         table_frame.pack(fill="both", expand=True)
         self.cols = ("rank", "name", "state", "category", "capacity")
         self.tree = ttk.Treeview(table_frame, columns=self.cols, show="headings", selectmode="browse")
-        self.headings = {"rank": "Rank", "name": "Project / plant", "state": "State",
+        self.headings = {"rank": "Rank", "name": "Project / plant", "state": "Location",
                          "category": "Category", "capacity": "Capacity MW"}
         for key, anchor in (
             ("rank", "center"), ("name", "w"), ("state", "w"),
@@ -1224,8 +1484,8 @@ class EnergyMapApp(tk.Tk):
         table_frame.grid_rowconfigure(0, weight=1)
         table_frame.grid_columnconfigure(0, weight=1)
         self.tree.bind("<Configure>", self._fit_table_columns, add="+")
-        self.tree.tag_configure("even", background="#f1f6fa")
-        self.tree.tag_configure("odd", background="#ffffff")
+        self.tree.tag_configure("even", background=BV_PANEL, foreground=BV_GREEN)
+        self.tree.tag_configure("odd", background=BV_BG, foreground=BV_GREEN)
         self.tree.bind("<<TreeviewSelect>>", lambda _ev: self.on_select())
         self.tree.bind("<Double-1>", lambda _ev: self.open_source())
 
@@ -1235,35 +1495,79 @@ class EnergyMapApp(tk.Tk):
         self.atlas.pack(fill="both", expand=True)
         details = ttk.Frame(right, padding=(5, 5, 5, 1))
         right.add(details, weight=3)
-        ttk.Label(details, text="SELECTED RECORD  /  SOURCE & MEASUREMENTS",
-                  font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(0, 6))
+        ttk.Label(details, text="> SELECTED RECORD  /  SOURCE & MEASUREMENTS",
+                  style="Heading.TLabel").pack(anchor="w", pady=(0, 6))
         detail_body = ttk.Frame(details)
         detail_body.pack(fill="both", expand=True)
-        self.info = tk.Text(detail_body, wrap="word", bg="#f9fcfe", relief="flat",
-                            font=("Segoe UI", 10), padx=13, pady=10, undo=False)
+        self.info = tk.Text(detail_body, wrap="word", bg=BV_PANEL, fg=BV_GREEN, relief="flat",
+                            insertbackground=BV_GREEN, selectbackground=BV_GREEN,
+                            selectforeground=BV_BG, highlightthickness=1,
+                            highlightbackground=BV_DIM, highlightcolor=BV_GREEN,
+                            font=(BV_FONT, 10), padx=13, pady=10, undo=False)
         scroll = ttk.Scrollbar(detail_body, orient="vertical", command=self.info.yview)
         self.info.configure(yscrollcommand=scroll.set)
         self.info.grid(row=0, column=0, sticky="nsew")
         scroll.grid(row=0, column=1, sticky="ns")
         detail_body.grid_rowconfigure(0, weight=1)
         detail_body.grid_columnconfigure(0, weight=1)
-        self.info.tag_configure("heading", font=("Segoe UI", 12, "bold"), spacing3=8)
-        self.info.tag_configure("field", font=("Segoe UI", 9, "bold"), foreground="#365b69")
+        self.info.tag_configure("heading", font=(BV_FONT, 12, "bold"), spacing3=8,
+                                foreground=BV_PRIMARY)
+        self.info.tag_configure("field", font=(BV_FONT, 9, "bold"), foreground=BV_PRIMARY,
+                                underline=True)
         self.info.configure(state="disabled")
         footer = ttk.Frame(shell)
         # Reserve footer space before the expanding map/list pane is measured.
         footer.pack(side="bottom", fill="x", pady=(8, 0), before=self.pane)
         self.brand_label = tk.Label(
-            footer, text="BitcoinVersus.tech", foreground="#39FF14",
-            background="#080808", font=("Segoe Script", 10, "bold"),
-            padx=7, pady=3, borderwidth=0
+            footer, text="BitcoinVersus.Tech", foreground=BV_BG,
+            background=BV_GREEN, font=(BV_FONT, 10, "bold"),
+            padx=9, pady=2, borderwidth=0, cursor="hand2"
         )
         self.brand_label.pack(side="left", anchor="sw", padx=(0, 10))
         self.status_label = ttk.Label(footer, textvariable=self.status, anchor="w")
         self.status_label.pack(side="left", fill="x", expand=True)
+        self.brand_label.bind("<Button-1>", lambda _ev: webbrowser.open("https://bitcoinversus.tech/"))
         self.bind("<Configure>", self._resize_status)
         self.after_idle(self._initial_layout)
+        self._sync_region_filter()
+        self._sync_map_mode()
         self.refresh()
+
+    def _draw_title_bar(self, _event=None):
+        c = self.title_bar
+        c.delete("all")
+        w, h = max(80, c.winfo_width()), 22
+        r = h / 2
+        c.create_oval(1, 1, h, h, fill=BV_GREEN, outline=BV_GREEN)
+        c.create_oval(w - h - 1, 1, w - 1, h, fill=BV_GREEN, outline=BV_GREEN)
+        c.create_rectangle(r, 1, w - r, h, fill=BV_GREEN, outline=BV_GREEN)
+        c.create_text(w / 2, r + 1, text="BitcoinVersus.Tech – EnergyMap Global Atlas",
+                      fill=BV_BG, font=(BV_FONT, 9))
+
+    def _is_global(self):
+        return self.view.get() in GLOBAL_VIEWS
+
+    def _region_field(self):
+        return "country" if self._is_global() else "state"
+
+    def _all_regions(self):
+        return ALL_COUNTRIES if self._is_global() else ALL_STATES
+
+    def _sync_region_filter(self):
+        field = self._region_field()
+        values = sorted({r.get(field) for r in self.catalogs[self.view.get()]
+                         if isinstance(r.get(field), str) and r.get(field)})
+        self.region_label.set("Country" if field == "country" else "State")
+        self.state_combo["values"] = [self._all_regions(), *values]
+        if self.state.get() not in self.state_combo["values"]:
+            self.state.set(self._all_regions())
+
+    def _sync_map_mode(self):
+        """Global datasets open on the globe; U.S. datasets on the state map."""
+        wanted = "World globe" if self._is_global() else "United States"
+        if self.atlas.mode.get() != wanted:
+            self.atlas.mode.set(wanted)
+            self.atlas.change_mode()
 
     def _initial_layout(self):
         try:
@@ -1286,19 +1590,22 @@ class EnergyMapApp(tk.Tk):
             self.status_label.configure(wraplength=max(160, remaining))
 
     def _update_summary(self):
-        self.summary.set(f"{len(self.catalogs['All sites']):,} sites  •  "
-                         f"{len(self.catalogs['All ≥1 GW']):,} ≥1 GW  •  "
-                         f"{len(self.catalogs['Power plants']):,} generators  •  "
-                         f"{len(self.catalogs['Data centers']):,} campus profiles  •  "
+        world = len(self.catalogs["World power plants"]) + len(self.catalogs["World reported projects"])
+        self.summary.set(f"{len(self.catalogs['Global — all sites']):,} sites worldwide  •  "
+                         f"{len(self.catalogs['All sites']):,} U.S.  •  {world:,} rest of world  •  "
+                         f"{len(self.catalogs['Global ≥1 GW']):,} ≥1 GW  •  "
                          "MW scopes differ")
 
+    RANKED_VIEWS = {"State rankings": "State #", "National top 25": "Top 25 #",
+                    "Country rankings": "Country #"}
+
     def _update_sort_headings(self):
-        ranked_view = self.view.get() in ("State rankings", "National top 25")
+        ranked_view = self.view.get() in self.RANKED_VIEWS
         for key, label in self.headings.items():
             if key == "rank":
-                label = ("State #" if self.view.get() == "State rankings"
-                         else "Top 25 #" if self.view.get() == "National top 25"
-                         else "Row #")
+                label = self.RANKED_VIEWS.get(self.view.get(), "Row #")
+            elif key == "state":
+                label = "Location" if self._is_global() else "State"
             arrow = (" ↓" if self.sort_desc else " ↑") if key == self.sort_column else ""
             # Row numbers are positions in the active sort, not a separate ranking.
             sortable = key != "rank" or ranked_view
@@ -1306,7 +1613,7 @@ class EnergyMapApp(tk.Tk):
             self.tree.heading(key, text=label + arrow, command=command)
 
     def change_sort(self, column):
-        if column == "rank" and self.view.get() not in ("State rankings", "National top 25"):
+        if column == "rank" and self.view.get() not in self.RANKED_VIEWS:
             return
         if column == self.sort_column:
             self.sort_desc = not self.sort_desc
@@ -1320,9 +1627,11 @@ class EnergyMapApp(tk.Tk):
         # A new dataset opens unfiltered and in descending numeric MW order.
         # Without resetting the old state/category, users could see an empty
         # view and mistakenly assume source records were never imported.
-        self.state.set(ALL_STATES)
+        self.state.set(self._all_regions())
         self.category.set(CATEGORY_FILTERS[0])
         self.sort_column, self.sort_desc = "capacity", True
+        self._sync_region_filter()
+        self._sync_map_mode()
         self._update_sort_headings()
         self.refresh()
 
@@ -1331,6 +1640,7 @@ class EnergyMapApp(tk.Tk):
             rankings, operating = load_data()
             eia = load_eia_catalog()
             locations = load_project_localities()
+            world = load_world_catalog()
             states_geo, world_geo = load_geo_data()
         except (OSError, ValueError, zipfile.BadZipFile) as exc:
             messagebox.showerror("Reload failed", str(exc), parent=self)
@@ -1338,30 +1648,39 @@ class EnergyMapApp(tk.Tk):
         self.rankings, self.operating = rankings, operating
         self.eia_catalog = eia
         self.project_localities = locations
-        self.catalogs = build_catalogs(rankings, operating, eia, locations)
+        self.world_catalog = world
+        self.catalogs = build_catalogs(rankings, operating, eia, locations, world)
         self._update_summary()
         self.atlas.states = tuple(rings_from_features(states_geo))
         self.atlas.countries = tuple(rings_from_features(world_geo))
-        states = sorted({r.get("state", "") for r in rankings if r.get("state")})
-        self.state_combo["values"] = [ALL_STATES, *states]
-        if self.state.get() not in (ALL_STATES, *states):
-            self.state.set(ALL_STATES)
+        self._sync_region_filter()
         self.refresh()
 
     def records(self):
         items = self.catalogs[self.view.get()]
-        if self.state.get() != ALL_STATES:
-            items = [r for r in items if r.get("state") == self.state.get()]
+        if self.state.get() not in (ALL_STATES, ALL_COUNTRIES):
+            field = self._region_field()
+            items = [r for r in items if r.get(field) == self.state.get()]
         if self.category.get() != CATEGORY_FILTERS[0]:
             items = [r for r in items if r.get("recordType") == self.category.get()]
         needle = self.search.get().strip().casefold()
         if needle:
             items = [r for r in items if needle in " ".join(
                 str(r.get(key, "")) for key in (
-                    "name", "nationalName", "state", "recordType",
+                    "name", "nationalName", "state", "country", "region", "recordType",
                     "energyType", "brief", "status", "heading", "capacityBasis"
                 )).casefold()]
         return sort_catalog(items, self.sort_column, self.sort_desc, self.view.get())
+
+    @staticmethod
+    def _capacity_text(cap):
+        try:
+            value = float(cap)
+        except (ValueError, TypeError):
+            return "Not stated"
+        if not math.isfinite(value):
+            return "Not stated"
+        return f"{value:,.0f}" if value >= 100 or value == int(value) else f"{value:,.1f}"
 
     def refresh(self):
         prior = self.tree.selection()
@@ -1370,36 +1689,38 @@ class EnergyMapApp(tk.Tk):
         self.tree.delete(*self.tree.get_children())
         self.visible = {}
         selected = None
+        view = self.view.get()
         for index, item in enumerate(self.records()):
             key = str(index)
             self.visible[key] = item
             if prior_id is not None and item.get("id") == prior_id:
                 selected = key
             cap = item.get("capacityMW")
-            try:
-                label = f"{float(cap):,.0f}" if cap is not None and cap != "" else "Not stated"
-            except (ValueError, TypeError):
-                label = "Not stated"
-            rank = row_display_number(item, self.view.get(), index + 1)
-            display_name = (item.get("nationalName") if self.view.get() == "National top 25"
+            label = self._capacity_text(cap) if cap is not None and cap != "" else "Not stated"
+            rank = row_display_number(item, view, index + 1)
+            display_name = (item.get("nationalName") if view == "National top 25"
                             else item.get("name"))
             self.tree.insert("", "end", iid=key, tags=("even" if index % 2 == 0 else "odd",),
                              values=(rank, display_name or item.get("name", ""),
-                                     item.get("state", ""), item.get("recordType", "Power generation"),
-                                     label))
+                                     location_label(item, view),
+                                     item.get("recordType", "Power generation"), label))
         if selected is None and self.visible:
             selected = "0"
         if selected is not None:
             self.tree.selection_set(selected)
         else:
             self._show_details(None)
-        self.atlas.set_records(self.visible, selected,
-                               self.state.get() if self.state.get() != ALL_STATES else "")
+        focus = "" if self._is_global() or self.state.get() == ALL_STATES else self.state.get()
+        self.atlas.set_records(self.visible, selected, focus)
         mapped = sum(1 for item in self.visible.values() if self.atlas._coordinates(item))
         scope_note = ("State ranks include all site types; MW scopes differ"
-                      if self.view.get() == "State rankings"
+                      if view == "State rankings"
                       else "Computed Top 25 of campus plans; not published Top 10"
-                      if self.view.get() == "National top 25"
+                      if view == "National top 25"
+                      else "Country ranks mix site types; world-layer MW is approximate"
+                      if view == "Country rankings"
+                      else "World plants: approximate general-knowledge figures; verify before citing"
+                      if view in GLOBAL_VIEWS
                       else "MW scopes differ; see record details")
         self.status.set(f"{len(self.visible):,} records  |  {mapped:,} with coordinates  |  "
                         "Click headings to sort  |  " + scope_note)
@@ -1417,6 +1738,8 @@ class EnergyMapApp(tk.Tk):
         if item:
             self.info.insert("end", str(item.get("name") or "Project") + "\n\n", "heading")
             pairs = (
+                ("Country", item.get("country")),
+                ("World region", item.get("region") if item.get("region") != item.get("country") else None),
                 ("State", item.get("state")),
                 ("Category", item.get("recordType", "Power generation")),
                 ("Technology", item.get("energyType")),
@@ -1428,6 +1751,7 @@ class EnergyMapApp(tk.Tk):
                 ("State ranking MW (if available)", item.get("statePublishedMW")),
                 ("National ranking MW (if available)", item.get("nationalPublishedMW")),
                 ("State MW rank (calculated)", item.get("stateRank")),
+                ("Country MW rank (calculated)", item.get("countryRank")),
                 ("National Top 25 position (calculated)", item.get("nationalComputedRank")),
                 ("Original published state rank", item.get("rank")),
                 ("Original published Top 10 rank", item.get("nationalRank")),
@@ -1440,11 +1764,12 @@ class EnergyMapApp(tk.Tk):
                 ("Data period / last update", item.get("sourcePeriod") or item.get("verificationDate") or item.get("updated")),
                 ("Source organization", item.get("sourceOrganization")),
                 ("Location precision", item.get("locationPrecision")),
-                ("Mapped reference place", item.get("mapReferencePlace")),
+                ("Mapped reference place", item.get("mapReferencePlace") or item.get("referencePlace")),
                 ("Map reference evidence", item.get("mapLocationEvidence")),
             )
             for label, value in pairs:
                 if (value is None or value == "") and label in (
+                    "State", "World region", "Country MW rank (calculated)",
                     "State ranking MW (if available)", "National ranking MW (if available)",
                     "State MW rank (calculated)", "National Top 25 position (calculated)",
                     "Original published state rank", "Original published Top 10 rank",
@@ -1493,6 +1818,7 @@ if __name__ == "__main__":
             load_geo_data()
             load_eia_catalog()
             load_project_localities()
+            load_world_catalog()
         except (OSError, ValueError, zipfile.BadZipFile, UnicodeError) as exc:
             if sys.stderr is not None:
                 print(f"EnergyMap data check failed: {exc}", file=sys.stderr)

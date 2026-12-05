@@ -1,11 +1,37 @@
 """Full interface smoke test under Linux Xvfb; real repo datasets required."""
-from energymap import EnergyMapApp
+from energymap import BV_BG, BV_GREEN, EnergyMapApp
 
 
 def main():
     app = EnergyMapApp()
     try:
         app.update()
+        # The atlas now opens on the global registry and the spinning globe.
+        assert app.view.get() == 'Global — all sites'
+        assert len(app.tree.get_children()) == 699, 'Global registry not loaded'
+        assert app.atlas.mode.get() == 'World globe'
+        assert app.atlas.point_hits, 'Globe shows no markers at the initial angle'
+        assert app.region_label.get() == 'Country'
+        countries = list(app.state_combo['values'])
+        assert countries[0] == 'All countries' and 'China' in countries and 'United States' in countries
+        app.state.set('China')
+        app.refresh()
+        assert app.visible and all(r['country'] == 'China' for r in app.visible.values())
+        app.view.set('Country rankings')
+        app._change_view()
+        assert app.tree.heading('rank', 'text') == 'Country #'
+        assert app.tree.heading('state', 'text') == 'Location'
+        app.state.set('Brazil')
+        app.refresh()
+        assert str(app.tree.item(app.tree.get_children()[0], 'values')[0]) == '1'
+        app.view.set('World reported projects')
+        app._change_view()
+        assert len(app.tree.get_children()) == 22
+        assert '4 unlocated' in app.atlas.note.get()
+        app.view.set('All sites')
+        app._change_view()
+        assert app.atlas.mode.get() == 'United States', 'U.S. datasets must reopen the state map'
+        assert app.region_label.get() == 'State'
         assert len(app.tree.get_children()) == 459, 'Canonical All sites registry not loaded'
         assert app.view.get() == 'All sites'
         assert len(app.catalogs['All ≥1 GW']) == 373, 'Threshold filter must include development records'
@@ -26,9 +52,10 @@ def main():
         assert app.cols == ('rank', 'name', 'state', 'category', 'capacity')
         assert app.tree.heading('rank', 'text') == 'Row #'
         assert str(app.tree.item(app.tree.get_children()[0], 'values')[0]) == '1'
-        assert app.brand_label.cget('text') == 'BitcoinVersus.tech'
-        assert app.brand_label.cget('fg').lower() == '#39ff14'
-        assert app.brand_label.cget('bg').lower() == '#080808'
+        assert app.brand_label.cget('text') == 'BitcoinVersus.Tech'
+        assert app.brand_label.cget('fg').lower() == BV_BG
+        assert app.brand_label.cget('bg').lower() == BV_GREEN
+        assert app.info.cget('bg').lower() != '#f9fcfe', 'Details pane still uses the old light theme'
         assert app.info.cget('wrap') == 'word'
         app.atlas.mode.set('World globe')
         app.atlas.change_mode()
@@ -155,7 +182,7 @@ def main():
             )
         assert app.brand_label.winfo_rootx() < app.tree.winfo_rootx() + 20
         assert app.brand_label.winfo_rooty() > app.tree.winfo_rooty()
-        print('EnergyMap UI smoke: fitted columns, ranking labels, branded footer, maps and categories passed')
+        print('EnergyMap UI smoke: global views, country filter, fitted columns, ranking labels, BitcoinVersus theme, maps and categories passed')
     finally:
         app.destroy()
 
