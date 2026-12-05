@@ -8,7 +8,7 @@ def main():
         app.update()
         # The atlas now opens on the global registry and the spinning globe.
         assert app.view.get() == 'Global — all sites'
-        assert len(app.tree.get_children()) == 723, 'Global registry not loaded'
+        assert len(app.tree.get_children()) == 787, 'Global registry not loaded'
         assert app.atlas.mode.get() == 'World globe'
         assert app.atlas.point_hits, 'Globe shows no markers at the initial angle'
         assert app.region_label.get() == 'Country'
@@ -28,6 +28,15 @@ def main():
         app._change_view()
         assert len(app.tree.get_children()) == 22
         assert '4 unlocated' in app.atlas.note.get()
+        assert app.atlas.canvas.find_withtag('legend'), 'Map color legend missing'
+        app.view.set('Bitcoin mining — all sites')
+        app._change_view()
+        assert len(app.tree.get_children()) == 90
+        assert '32 unlocated' in app.atlas.note.get()
+        pins = app.atlas.canvas.find_withtag('pin')
+        assert pins and all(app.atlas.canvas.itemcget(i, 'outline').lower() in ('#f7931a', '#060b05')
+                            for i in pins), 'Mining dots must be Bitcoin orange'
+        assert {app.tree.item(k, 'values')[3] for k in app.tree.get_children()} == {'Bitcoin mining'}
         app.view.set('Bitcoin mining ≥100 MW')
         app._change_view()
         assert len(app.tree.get_children()) == 24

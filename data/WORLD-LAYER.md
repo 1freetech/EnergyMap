@@ -7,7 +7,7 @@
 | `world-1gw-01.json` | 83 | Asia-Pacific ≥1 GW power plants |
 | `world-1gw-02.json` | 83 | Europe & Central Asia ≥1 GW power plants (incl. Russia, Turkey) |
 | `world-1gw-03.json` | 52 | Americas (excluding the U.S.), Middle East and Africa ≥1 GW plants |
-| `world-reported-projects.json` | 22 | Non-U.S. projects reported by BitcoinVersus.tech |
+| `world-reported-projects.json` | 20 | Non-U.S. projects reported by BitcoinVersus.tech |
 
 ## World power plants (218)
 
@@ -22,7 +22,7 @@
 
 - Every record cites a `https://bitcoinversus.tech/` article (Sept–Dec 2026) and keeps that article's own MW scope in `capacityBasis`: IT load, planned electrical capacity, allocated power, contracted firm power, or proposed generation. **These MW figures are not comparable with one another or with plant capacity.**
 - Map dots for projects are **approximate town/city references** (`referencePlace`), drawn as hollow amber circles. They are not facility coordinates.
-- Projects whose articles name no town (Syntys, Qatar; Ghana National AI Computing Centre; Greenodes, Guinea; France Mining FM01) have `lat`/`lon` = null and are listed but not plotted.
+- Projects whose articles name no town (Syntys, Qatar; Ghana National AI Computing Centre; Greenodes, Guinea) have `lat`/`lon` = null and are listed but not plotted. The Monterrey hydro mine and France Mining FM01 moved to the Bitcoin mining file.
 - The Helios Solar Park (Malaysia) entry is a proposed generation project (1,000 MWp PV + 1,600 MWh battery) and is categorized as Power generation.
 
 ## Rules enforced by the app (`_validate_world_catalog`)
@@ -31,9 +31,10 @@
 - Plants: ≥1,000 MW, valid coordinates, "approximate" location label, https source, never `United States`.
 - Projects: BitcoinVersus.tech source, a known category, MW null or ≥0, and coordinates both present or both null.
 
-## Bitcoin mining sites ≥100 MW (`bitcoin-mining-sites.json`, 24)
+## Bitcoin mining sites (`bitcoin-mining-sites.json`, 90)
 
-- Source: a keyword sweep of all 6,736 BitcoinVersus.tech posts through the WordPress.com public API (Dec 5, 2026), followed by reading each candidate article. Only single sites or campuses with a reported figure of at least 100 MW tied to Bitcoin mining are included.
-- `capacityMW` is the article's figure; `capacityBasis` says what it measures. Proposed or planned campuses (MARA Matagorda 2 GW, Canaan Duval County 1 GW, Bitari 100 MW) and sites converted or converting to AI (Riot Corsicana, Cipher Barber Lake, MARA Kearney) are kept and labelled in `status`.
-- Coordinates are town or county-seat references, never surveyed mine locations. Bitmain Baohui and West Data Group (Ethiopia) have no disclosed town and are not plotted.
-- Validation: IDs start with `btc-`, a BitcoinVersus.tech article, MW ≥100, a state for U.S. sites, and coordinates either both present or both null.
+- Source: a keyword sweep of all 6,736 BitcoinVersus.tech posts through the WordPress.com public API (Dec 5, 2026), followed by reading each candidate article. Every identifiable Bitcoin mining site or campus is included, whatever its size; 24 are at 100 MW or more.
+- `capacityMW` is the article's figure, or null when none was published. `capacityBasis` says what the figure measures. `status` records operating, planned, proposed, shut-down and converted-to-AI states.
+- Coordinates are town or county-seat references, never surveyed mine locations. The 32 sites with no disclosed town have `lat`/`lon` = null and are listed but not plotted.
+- Combined rows are used only where the article gives a single combined figure (for example CleanSpark Knoxville ×7, Cheyenne ×2, Atlantic Arkansas ×2, MillionMiner ×4). National aggregates and non-Bitcoin (Zcash) mines are excluded.
+- Validation: IDs start with `btc-`, a BitcoinVersus.tech article, MW null or ≥0, a state for U.S. sites, and coordinates either both present or both null.

@@ -315,27 +315,6 @@
     "locationPrecision": "approximate locality reference (town/city centre) — not project site"
   },
   {
-    "id": "world-bv-france-mining-fm01",
-    "name": "France Mining FM01 heat-recovery site",
-    "country": "France",
-    "region": "Europe & Central Asia",
-    "lat": null,
-    "lon": null,
-    "capacityMW": 2.4,
-    "capacityBasis": "Initial electrical input; possible expansion to 4.8 MW",
-    "status": "Development; production targeted Q1 2027, contingent on financing",
-    "brief": "France Mining plans a Bitcoin-mining heat-recovery installation in Hauts-de-France supplying heat to a food-processing plant. No town is disclosed, so it is not plotted.",
-    "article": "https://bitcoinversus.tech/2026/11/29/france-mining-fm01-2-4mw-bitcoin-industrial-heat-recovery-2026/",
-    "updated": "2026-11-29",
-    "recordType": "Data centers / campuses",
-    "energyType": "Data center / computing load",
-    "capacityLabel": "2.4 MW",
-    "sourceOrganization": "BitcoinVersus.tech reporting",
-    "articleTitle": "BitcoinVersus.tech article",
-    "referencePlace": null,
-    "locationPrecision": "No locality disclosed — not plotted"
-  },
-  {
     "id": "world-bv-syntys-qatar",
     "name": "Syntys 20 MW AI-ready data center",
     "country": "Qatar",
@@ -438,27 +417,6 @@
     "sourceOrganization": "BitcoinVersus.tech reporting",
     "articleTitle": "BitcoinVersus.tech article",
     "referencePlace": "Levera",
-    "locationPrecision": "approximate locality reference (town/city centre) — not project site"
-  },
-  {
-    "id": "world-bv-monterrey-hydro-mining",
-    "name": "APEXTO hydro-cooled Bitcoin mine, Monterrey",
-    "country": "Mexico",
-    "region": "Americas (excl. U.S.)",
-    "lat": 25.67,
-    "lon": -100.31,
-    "capacityMW": 31.68,
-    "capacityBasis": "Combined nameplate load of twelve 2.64 MW hydro-cooled containers",
-    "status": "Completed; full-load operation reported by supplier",
-    "brief": "Twelve hydro-cooled containers housing about 5,760 Antminer machines were reported in full operation for an unnamed operator in Monterrey.",
-    "article": "https://bitcoinversus.tech/2026/09/27/mexico-31-68-mw-hydro-bitcoin-mining-facility/",
-    "updated": "2026-09-27",
-    "recordType": "Data centers / campuses",
-    "energyType": "Data center / computing load",
-    "capacityLabel": "31.68 MW",
-    "sourceOrganization": "BitcoinVersus.tech reporting",
-    "articleTitle": "BitcoinVersus.tech article",
-    "referencePlace": "Monterrey",
     "locationPrecision": "approximate locality reference (town/city centre) — not project site"
   }
 ]
