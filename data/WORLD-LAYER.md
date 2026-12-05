@@ -30,3 +30,10 @@
 - Plant IDs start with `world-`, project IDs with `world-bv-`; no duplicates across both.
 - Plants: ≥1,000 MW, valid coordinates, "approximate" location label, https source, never `United States`.
 - Projects: BitcoinVersus.tech source, a known category, MW null or ≥0, and coordinates both present or both null.
+
+## Bitcoin mining sites ≥100 MW (`bitcoin-mining-sites.json`, 24)
+
+- Source: a keyword sweep of all 6,736 BitcoinVersus.tech posts through the WordPress.com public API (Dec 5, 2026), followed by reading each candidate article. Only single sites or campuses with a reported figure of at least 100 MW tied to Bitcoin mining are included.
+- `capacityMW` is the article's figure; `capacityBasis` says what it measures. Proposed or planned campuses (MARA Matagorda 2 GW, Canaan Duval County 1 GW, Bitari 100 MW) and sites converted or converting to AI (Riot Corsicana, Cipher Barber Lake, MARA Kearney) are kept and labelled in `status`.
+- Coordinates are town or county-seat references, never surveyed mine locations. Bitmain Baohui and West Data Group (Ethiopia) have no disclosed town and are not plotted.
+- Validation: IDs start with `btc-`, a BitcoinVersus.tech article, MW ≥100, a state for U.S. sites, and coordinates either both present or both null.

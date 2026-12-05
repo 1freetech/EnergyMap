@@ -8,7 +8,7 @@ def main():
         app.update()
         # The atlas now opens on the global registry and the spinning globe.
         assert app.view.get() == 'Global — all sites'
-        assert len(app.tree.get_children()) == 699, 'Global registry not loaded'
+        assert len(app.tree.get_children()) == 723, 'Global registry not loaded'
         assert app.atlas.mode.get() == 'World globe'
         assert app.atlas.point_hits, 'Globe shows no markers at the initial angle'
         assert app.region_label.get() == 'Country'
@@ -28,6 +28,12 @@ def main():
         app._change_view()
         assert len(app.tree.get_children()) == 22
         assert '4 unlocated' in app.atlas.note.get()
+        app.view.set('Bitcoin mining ≥100 MW')
+        app._change_view()
+        assert len(app.tree.get_children()) == 24
+        assert app.atlas.mode.get() == 'World globe'
+        assert '2 unlocated' in app.atlas.note.get()
+        assert all(r['recordType'] == 'Bitcoin mining' for r in app.visible.values())
         app.view.set('All sites')
         app._change_view()
         assert app.atlas.mode.get() == 'United States', 'U.S. datasets must reopen the state map'

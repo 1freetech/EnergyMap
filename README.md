@@ -28,19 +28,24 @@ If the original JSON data is unavailable, EnergyMap can prompt for an explicit o
 
 ## World atlas layer (December 2026)
 
-EnergyMap now opens on a **global** view and the spinning globe. Five new views sit above the original nine U.S. views, which are **unchanged** (still 459 U.S. sites, 373 ≥1 GW):
+EnergyMap now opens on a **global** view and the spinning globe. Six new views sit above the original nine U.S. views, which are **unchanged** (still 459 U.S. sites, 373 ≥1 GW):
 
 | View | Sites | What it holds |
 |---|---:|---|
-| Global — all sites | 699 | 459 U.S. sites + 218 world plants + 22 world projects |
-| Global ≥1 GW | 592 | Every global record with a published figure ≥1,000 MW |
+| Global — all sites | 723 | 459 U.S. sites + 218 world plants + 22 world projects + 24 Bitcoin mining sites |
+| Global ≥1 GW | 595 | Every global record with a published figure ≥1,000 MW |
 | World power plants | 218 | ≥1 GW plants outside the U.S. in 51 countries (some shared border dams count as joint entries) (hydro, nuclear, coal, gas, solar, wind, pumped storage) |
 | World reported projects | 22 | Non-U.S. data-center / energy projects reported on BitcoinVersus.tech, Sept–Dec 2026 |
-| Country rankings | 699 | MW ranks calculated within each country (the U.S. ranked as one country) |
+| Bitcoin mining ≥100 MW | 24 | Bitcoin mining sites of 100 MW or more reported on BitcoinVersus.tech (U.S. and worldwide) |
+| Country rankings | 723 | MW ranks calculated within each country (the U.S. ranked as one country) |
 
 In global views the filter becomes **Country**, the table's location column shows the country (or "State, USA"), and the map switches to the globe; U.S. views switch back to the state map.
 
 **Read the world plant figures as approximate.** Unlike the EIA layer, the 218 world plants were compiled from general knowledge, not from a primary dataset. Capacities are approximate installed figures, coordinates are approximate facility-area locators, and the source link for each is a Wikipedia search to start verification. Some entries carry explicit status notes (for example Zaporizhzhia is occupied and shut down; Kashiwazaki-Kariwa is largely offline). The 22 reported projects come from BitcoinVersus.tech articles; each MW value keeps the article's own scope (IT load, planned capacity, contracted power), and the four with no disclosed town (Qatar, Ghana, Guinea, France) are listed but **not plotted**. See [world layer provenance](data/WORLD-LAYER.md).
+
+### Bitcoin mining ≥100 MW
+
+`data/bitcoin-mining-sites.json` lists **24 Bitcoin mining sites of 100 MW or more** found by searching all 6,736 BitcoinVersus.tech posts (March 2023 – December 2026). Each site cites its article. Each MW figure keeps the scope that article reported: listed site capacity, grid interconnection, energized power, generation nameplate, or a planned or proposed figure. **None of them is live ASIC draw.** The status field says whether a site is operating, planned, proposed, being decommissioned or converted to AI (for example Riot Corsicana's 910 MW AI lease and Cipher Barber Lake). Mining dots are hollow Bitcoin-orange circles at approximate town or county-seat references. Two Ethiopian sites with no disclosed town (Bitmain Baohui, West Data Group) are listed but not plotted. Company-wide portfolios and national totals (for example CleanSpark's 31 sites, Paraguay's ~944 MW and Ethiopia's ~600 MW) are not single sites, so they are left out. Mining sites appear in the global views and Country rankings; the U.S. views are unchanged.
 
 ## BitcoinVersus.tech look
 
@@ -74,7 +79,7 @@ The source JSON records are **not rewritten** to conceal disagreements. Unified 
 - A native **orthographic spinning globe** with real country boundaries, a **Spin globe / Stop spinning** control, and mouse-drag rotation. Like a Plotly orthographic projection, only hemisphere-facing points are visible.
 - Every dataset/category refreshes the map from the same filtered records: **neon-green filled circles** mark recorded plant locations, **hollow amber circles** show approximate sourced town references for campus projects, and projects without usable coordinates stay unplotted and counted in the map caption. **Only circular dots are plotted.** Click a dot to select its corresponding list entry.
 - Resizable panes and controls; concise table columns with a horizontal fallback scrollbar; full record names, notes, measurements and URLs in a vertically scrollable, word-wrapped details panel.
-- Fourteen read-only catalog views (five global, nine U.S.), including all 459 sites in the state rankings and a newly computed national Top 25 of campus projects. The original published Top 10 source ranks remain independently available in the details. Search, state filters, local reload and original source links remain available.
+- Fifteen read-only catalog views (six global, nine U.S.), including all 459 sites in the state rankings and a newly computed national Top 25 of campus projects. The original published Top 10 source ranks remain independently available in the details. Search, state filters, local reload and original source links remain available.
 - Editing, personal-map creation, record import/export and deletion buttons are removed. The focus is reading established datasets rather than modifying them.
 
 ## What the records mean
