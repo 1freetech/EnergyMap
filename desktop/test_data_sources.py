@@ -41,12 +41,21 @@ class EnergyMapDataSourceTests(unittest.TestCase):
             p = root / relative
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text("[]", encoding="utf-8")
+        for index, relative in enumerate(app.WORLD_PLANT_PATHS):
+            (root / relative).write_text(json.dumps([{
+                "id": f"world-fixture-{index}", "name": f"World fixture {index}",
+                "country": "Testland", "region": "Asia-Pacific", "energyType": "Hydroelectric",
+                "capacityMW": 1200, "lat": 10.0, "lon": 20.0,
+                "capacityBasis": "fixture", "locationPrecision": "approximate fixture",
+                "article": "https://example.org/", "sourceOrganization": "fixture",
+            }]), encoding="utf-8")
+        (root / app.WORLD_PROJECT_PATH).write_text("[]", encoding="utf-8")
 
     def make_zip(self, name="energy-map.zip"):
         zpath = self.root / name
         with zipfile.ZipFile(zpath, "w") as archive:
             for relative in (*app.DATA_PATHS, *app.GEO_FILES, *app.EIA_PATHS,
-                             *app.PROJECT_LOCALITY_PATHS):
+                             *app.PROJECT_LOCALITY_PATHS, *app.WORLD_PATHS):
                 archive.write(self.root / relative, f"EnergyMap-main/{relative}")
         return zpath
 
@@ -66,6 +75,8 @@ class EnergyMapDataSourceTests(unittest.TestCase):
         self.assertEqual(world["type"], "FeatureCollection")
         self.assertEqual(len(app.load_eia_catalog(archive)), 7)
         self.assertEqual(app.load_project_localities(archive), {})
+        plants, projects = app.load_world_catalog(archive)
+        self.assertEqual((len(plants), projects), (3, []))
 
     def test_missing_archive_file_is_rejected(self):
         zpath = self.root / "missing.zip"
@@ -78,6 +89,11 @@ class EnergyMapDataSourceTests(unittest.TestCase):
         (self.root / app.DATA_PATHS[3]).unlink()
         with self.assertRaises(FileNotFoundError):
             app.load_data(self.root)
+
+    def test_missing_world_layer_is_rejected(self):
+        (self.root / app.WORLD_PROJECT_PATH).unlink()
+        with self.assertRaises(FileNotFoundError):
+            app.load_world_catalog(self.root)
 
     def test_selected_path_is_reused(self):
         store = self.root / "user"
@@ -103,6 +119,7 @@ class EnergyMapDataSourceTests(unittest.TestCase):
             self.assertEqual(len(app.load_geo_data(dest)), 2)
             self.assertEqual(len(app.load_eia_catalog(dest)), 7)
             self.assertEqual(app.load_project_localities(dest), {})
+            self.assertEqual(len(app.load_world_catalog(dest)[0]), 3)
             fake.assert_called_once()
 
 
