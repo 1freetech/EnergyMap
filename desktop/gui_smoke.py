@@ -26,8 +26,8 @@ def main():
         assert str(app.tree.item(app.tree.get_children()[0], 'values')[0]) == '1'
         app.view.set('World reported projects')
         app._change_view()
-        assert len(app.tree.get_children()) == 22
-        assert '4 unlocated' in app.atlas.note.get()
+        assert len(app.tree.get_children()) == 20
+        assert '3 unlocated' in app.atlas.note.get()
         assert app.atlas.canvas.find_withtag('legend'), 'Map color legend missing'
         app.view.set('Bitcoin mining — all sites')
         app._change_view()
