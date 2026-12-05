@@ -50,12 +50,14 @@ class EnergyMapDataSourceTests(unittest.TestCase):
                 "article": "https://example.org/", "sourceOrganization": "fixture",
             }]), encoding="utf-8")
         (root / app.WORLD_PROJECT_PATH).write_text("[]", encoding="utf-8")
+        (root / app.MINING_PATH).write_text("[]", encoding="utf-8")
 
     def make_zip(self, name="energy-map.zip"):
         zpath = self.root / name
         with zipfile.ZipFile(zpath, "w") as archive:
             for relative in (*app.DATA_PATHS, *app.GEO_FILES, *app.EIA_PATHS,
-                             *app.PROJECT_LOCALITY_PATHS, *app.WORLD_PATHS):
+                             *app.PROJECT_LOCALITY_PATHS, *app.WORLD_PATHS,
+                             app.MINING_PATH):
                 archive.write(self.root / relative, f"EnergyMap-main/{relative}")
         return zpath
 
@@ -120,6 +122,7 @@ class EnergyMapDataSourceTests(unittest.TestCase):
             self.assertEqual(len(app.load_eia_catalog(dest)), 7)
             self.assertEqual(app.load_project_localities(dest), {})
             self.assertEqual(len(app.load_world_catalog(dest)[0]), 3)
+            self.assertEqual(app.load_mining_sites(dest), [])
             fake.assert_called_once()
 
 

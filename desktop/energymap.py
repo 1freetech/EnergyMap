@@ -34,6 +34,37 @@ BV_DIM = "#1f6e0c"
 BV_FAINT = "#123d08"
 BV_AMBER = "#ffb000"
 BV_SELECTED = "#eaff6b"
+# Map dot colors by project type. Filled dots are recorded site coordinates;
+# hollow dots are approximate town/locality references.
+MARKER_CLASSES = (
+    ("Bitcoin mining", "#f7931a"),
+    ("AI / data center", "#00d9ff"),
+    ("Nuclear power", "#c77dff"),
+    ("Fossil power", "#ffd23f"),
+    ("Renewable & storage", "#36fa07"),
+    ("Other power", "#e6e6e6"),
+)
+MARKER_COLORS = dict(MARKER_CLASSES)
+
+
+def marker_class(record):
+    """Project type used for dot color and the table's Type column."""
+    kind = record.get("recordType") or "Power generation"
+    if kind == "Bitcoin mining":
+        return "Bitcoin mining"
+    if kind == "Data centers / campuses":
+        return "AI / data center"
+    tech = str(record.get("energyType") or "").casefold()
+    if "nuclear" in tech:
+        return "Nuclear power"
+    if any(word in tech for word in ("gas", "coal", "oil", "petroleum", "lignite", "diesel")):
+        return "Fossil power"
+    if any(word in tech for word in ("hydro", "solar", "wind", "geotherm", "biomass",
+                                     "pumped", "storage", "battery", "renewable")):
+        return "Renewable & storage"
+    return "Other power"
+
+
 BV_FONT_CANDIDATES = ("Anonymous Pro", "Courier Prime", "Consolas", "Menlo",
                       "DejaVu Sans Mono", "Liberation Mono", "Courier New", "Courier")
 BV_FONT = "Courier"
@@ -311,6 +342,7 @@ class AtlasMap(ttk.Frame):
             self._draw_globe(c, w, h)
         else:
             self._draw_united_states(c, w, h)
+        self._draw_legend(c, w)
         locations = sum(1 for r in self.visible.values() if self._coordinates(r))
         approximate = sum(1 for r in self.visible.values()
                           if self._coordinates(r) and r.get("markerKind") == "locality")
@@ -320,6 +352,27 @@ class AtlasMap(ttk.Frame):
             f"{missing} unlocated (list only; no invented dots)  •  "
             "All map site markers are circles"
         )
+
+    def _draw_legend(self, c, w):
+        """Color key for project types present in the current list (circles only)."""
+        present = {marker_class(r) for r in self.visible.values()}
+        rows = [(name, color) for name, color in MARKER_CLASSES if name in present]
+        if not rows:
+            return
+        x, y = w - 150, 30
+        for name, color in rows:
+            c.create_oval(x, y - 4, x + 8, y + 4, fill=color, outline=color, tags=("legend",))
+            c.create_text(x + 13, y, text=name, anchor="w", fill=color,
+                          font=(BV_FONT, 8), tags=("legend",))
+            y += 15
+        c.create_oval(x, y - 4, x + 8, y + 4, fill=BV_GREEN, outline=BV_BG, tags=("legend",))
+        c.create_text(x + 13, y, text="filled = recorded site", anchor="w", fill=BV_DIM,
+                      font=(BV_FONT, 8), tags=("legend",))
+        y += 13
+        c.create_oval(x, y - 4, x + 8, y + 4, fill=BV_BG, outline=BV_GREEN, width=2,
+                      tags=("legend",))
+        c.create_text(x + 13, y, text="hollow = approx. town", anchor="w", fill=BV_DIM,
+                      font=(BV_FONT, 8), tags=("legend",))
 
     def _draw_united_states(self, c, w, h):
         bounds = (-125.0, 24.0, -66.0, 50.0)
@@ -397,10 +450,11 @@ class AtlasMap(ttk.Frame):
                 x += math.cos(theta) * radius
                 y += math.sin(theta) * radius
         r = 6.5 if selected else 4.3
-        fill = BV_SELECTED if selected else BV_BG if approximate else BV_GREEN
-        outline = BV_AMBER if approximate else "#0a3a00"
+        color = MARKER_COLORS[marker_class(self.visible[key])]
+        fill = BV_SELECTED if selected else BV_BG if approximate else color
+        outline = color if approximate else BV_BG
         c.create_oval(x-r, y-r, x+r, y+r, fill=fill, outline=outline,
-                      width=2.1 if approximate or selected else 1)
+                      width=2.1 if approximate or selected else 1, tags=("pin",))
         self.point_hits.append((x, y, key))
 
     def _draw_globe(self, c, w, h):
@@ -457,9 +511,10 @@ DATA_FILES.append("data/states-07-national.json")
 OPERATING = "data/operating-1gw.json"
 US_VIEWS = ("All sites", "All ≥1 GW", "Power plants", "EIA plants (2024)", "Curated plants", "Data centers", "Data centers ≥1 GW", "State rankings", "National top 25")
 GLOBAL_VIEWS = ("Global — all sites", "Global ≥1 GW", "World power plants",
-                "World reported projects", "Country rankings")
+                "World reported projects", "Bitcoin mining — all sites", "Bitcoin mining ≥100 MW",
+                "Country rankings")
 VIEWS = (*GLOBAL_VIEWS, *US_VIEWS)
-CATEGORY_FILTERS = ("All categories", "Power generation", "Data centers / campuses")
+CATEGORY_FILTERS = ("All categories", "Power generation", "Data centers / campuses", "Bitcoin mining")
 ALL_STATES = "All states"
 ALL_COUNTRIES = "All countries"
 US_COUNTRY = "United States"
@@ -479,6 +534,10 @@ PROJECT_LOCALITY_PATHS = tuple(f"data/project-localities-{i:02d}.json" for i in 
 WORLD_PLANT_PATHS = tuple(f"data/world-1gw-{i:02d}.json" for i in range(1, 4))
 WORLD_PROJECT_PATH = "data/world-reported-projects.json"
 WORLD_PATHS = (*WORLD_PLANT_PATHS, WORLD_PROJECT_PATH)
+# Every Bitcoin mining site reported on BitcoinVersus.tech (any size).
+MINING_PATH = "data/bitcoin-mining-sites.json"
+MINING_LARGE_MW = 100
+BTC_ORANGE = "#f7931a"
 # EIA plant identities confirmed against the 23 curated existing records.
 # Suppress duplicates ONLY in the combined view; keep sources separate.
 CURATED_EIA_CODES = frozenset({
@@ -617,6 +676,7 @@ def download_repo_data():
         load_eia_catalog(pending)
         load_project_localities(pending)
         load_world_catalog(pending)
+        load_mining_sites(pending)
     except Exception:
         pending.unlink(missing_ok=True)
         raise
@@ -645,6 +705,7 @@ def recover_data(error):
                 load_eia_catalog(source)
                 load_project_localities(source)
                 load_world_catalog(source)
+                load_mining_sites(source)
                 return True
             except (OSError, ValueError, zipfile.BadZipFile, UnicodeError) as exc:
                 messagebox.showerror("Download unsuccessful", str(exc), parent=root)
@@ -665,6 +726,7 @@ def recover_data(error):
             load_eia_catalog(chosen)
             load_project_localities(chosen)
             load_world_catalog(chosen)
+            load_mining_sites(chosen)
             _data_store().mkdir(parents=True, exist_ok=True)
             (_data_store() / "data-source.txt").write_text(chosen, encoding="utf-8")
             return True
@@ -943,6 +1005,47 @@ def load_world_catalog(source=None):
         "The world atlas layer is missing. Download a fresh complete EnergyMap repository "
         "ZIP with data/world-1gw-01.json to 03.json and data/world-reported-projects.json."))
     return _validate_world_catalog(parts[:-1], parts[-1])
+
+
+def _validate_mining_sites(rows):
+    """Bitcoin mining sites: BitcoinVersus.tech-sourced, any size, honest locations."""
+    if not isinstance(rows, list):
+        raise ValueError(MINING_PATH + " must contain a JSON array")
+    seen, sites = set(), []
+    for source in rows:
+        if not isinstance(source, dict):
+            raise ValueError("Mining site entries must be objects")
+        ident = source.get("id")
+        if not isinstance(ident, str) or not ident.startswith("btc-") or ident in seen:
+            raise ValueError("Duplicate or invalid mining site ID: " + str(ident))
+        for field in ("name", "operator", "country", "region", "status", "capacityBasis", "brief"):
+            if not isinstance(source.get(field), str) or not source[field].strip():
+                raise ValueError(f"Mining site {ident} missing {field}")
+        if source.get("recordType") != "Bitcoin mining":
+            raise ValueError("Mining site must use the Bitcoin mining category: " + ident)
+        if not str(source.get("article", "")).startswith("https://bitcoinversus.tech/"):
+            raise ValueError("Mining site must cite a BitcoinVersus.tech article: " + ident)
+        if source["country"] == US_COUNTRY and not (isinstance(source.get("state"), str)
+                                                    and source["state"].strip()):
+            raise ValueError("U.S. mining site needs a state: " + ident)
+        mw = source.get("capacityMW")
+        if mw is not None and not (isinstance(mw, (int, float)) and not isinstance(mw, bool)
+                                   and math.isfinite(mw) and mw >= 0):
+            raise ValueError("Invalid reported MW for mining site " + ident)
+        lat, lon = source.get("lat"), source.get("lon")
+        if (lat is None) != (lon is None) or (lat is not None and not _valid_point(lat, lon)):
+            raise ValueError("Invalid locality reference for " + ident)
+        seen.add(ident)
+        sites.append(dict(source))
+    return sorted(sites, key=_capacity_order)
+
+
+def load_mining_sites(source=None):
+    """Load every reported Bitcoin mining site."""
+    parts = _read_parts(source, (MINING_PATH,), (
+        "The Bitcoin mining layer is missing. Download a fresh complete EnergyMap "
+        "repository ZIP with data/bitcoin-mining-sites.json."))
+    return _validate_mining_sites(parts[0])
 
 
 def combine_power_catalog(curated, eia):
@@ -1232,7 +1335,7 @@ def build_national_top_25(projects):
     return top
 
 
-def build_catalogs(rankings, curated, eia, project_localities=None, world=None):
+def build_catalogs(rankings, curated, eia, project_localities=None, world=None, mining=None):
     """One canonical catalog with independently sourced location-reference overlays.
 
     The U.S. views keep their original membership; the world layer is added
@@ -1288,7 +1391,17 @@ def build_catalogs(rankings, curated, eia, project_localities=None, world=None):
             row["markerKind"] = "locality"
             row["mapReferencePlace"] = row.get("referencePlace")
         world_projects.append(row)
-    global_registry = [*registry, *world_plants, *world_projects]
+    mining_sites = []
+    for source in (load_mining_sites() if mining is None else mining):
+        row = dict(source)
+        row["capacityScope"] = "As reported by BitcoinVersus.tech; site, grid or plan capacity"
+        if row.get("lat") is not None:
+            row["markerKind"] = "locality"
+            row["mapReferencePlace"] = row.get("referencePlace")
+        if row.get("country") != US_COUNTRY:
+            row.pop("state", None)
+        mining_sites.append(row)
+    global_registry = [*registry, *world_plants, *world_projects, *mining_sites]
     global_ids = [row.get("id") for row in global_registry]
     if len(global_ids) != len(set(global_ids)):
         raise ValueError("Duplicate global site IDs")
@@ -1300,6 +1413,9 @@ def build_catalogs(rankings, curated, eia, project_localities=None, world=None):
         "Global ≥1 GW": qualified(global_registry),
         "World power plants": world_plants,
         "World reported projects": world_projects,
+        "Bitcoin mining — all sites": mining_sites,
+        "Bitcoin mining ≥100 MW": [r for r in mining_sites
+                                   if _has_capacity(r) and r["capacityMW"] >= MINING_LARGE_MW],
         "Country rankings": global_registry,
         "All sites": registry,
         "All ≥1 GW": qualified(registry),
@@ -1338,7 +1454,10 @@ def sort_catalog(rows, column="capacity", descending=True, view=None):
     if column == "state":
         return sorted(rows, key=lambda r: (location_label(r, view).casefold(),
                                            str(r.get("id") or "")), reverse=descending)
-    field = {"name": "name", "category": "recordType"}.get(column, "name")
+    if column == "category":
+        return sorted(rows, key=lambda r: (marker_class(r), str(r.get("id") or "")),
+                      reverse=descending)
+    field = {"name": "name"}.get(column, "name")
     return sorted(rows, key=lambda r: (
         str((r.get("nationalName") if column == "name" and view == "National top 25"
              else None) or r.get(field) or "").casefold(),
@@ -1401,8 +1520,10 @@ class EnergyMapApp(tk.Tk):
         self.eia_catalog = load_eia_catalog()
         self.project_localities = load_project_localities()
         self.world_catalog = load_world_catalog()
+        self.mining_sites = load_mining_sites()
         self.catalogs = build_catalogs(self.rankings, self.operating, self.eia_catalog,
-                                       self.project_localities, self.world_catalog)
+                                       self.project_localities, self.world_catalog,
+                                       self.mining_sites)
         states_geo, world_geo = load_geo_data()
         self.visible = {}
         self.view = tk.StringVar(value=VIEWS[0])
@@ -1467,7 +1588,7 @@ class EnergyMapApp(tk.Tk):
         self.cols = ("rank", "name", "state", "category", "capacity")
         self.tree = ttk.Treeview(table_frame, columns=self.cols, show="headings", selectmode="browse")
         self.headings = {"rank": "Rank", "name": "Project / plant", "state": "Location",
-                         "category": "Category", "capacity": "Capacity MW"}
+                         "category": "Type", "capacity": "Capacity MW"}
         for key, anchor in (
             ("rank", "center"), ("name", "w"), ("state", "w"),
             ("category", "w"), ("capacity", "e")
@@ -1590,10 +1711,12 @@ class EnergyMapApp(tk.Tk):
             self.status_label.configure(wraplength=max(160, remaining))
 
     def _update_summary(self):
-        world = len(self.catalogs["World power plants"]) + len(self.catalogs["World reported projects"])
+        world = (len(self.catalogs["World power plants"]) + len(self.catalogs["World reported projects"])
+                 + sum(r.get("country") != US_COUNTRY for r in self.catalogs["Bitcoin mining — all sites"]))
         self.summary.set(f"{len(self.catalogs['Global — all sites']):,} sites worldwide  •  "
                          f"{len(self.catalogs['All sites']):,} U.S.  •  {world:,} rest of world  •  "
                          f"{len(self.catalogs['Global ≥1 GW']):,} ≥1 GW  •  "
+                         f"{len(self.catalogs['Bitcoin mining — all sites']):,} ₿ mining sites  •  "
                          "MW scopes differ")
 
     RANKED_VIEWS = {"State rankings": "State #", "National top 25": "Top 25 #",
@@ -1641,6 +1764,7 @@ class EnergyMapApp(tk.Tk):
             eia = load_eia_catalog()
             locations = load_project_localities()
             world = load_world_catalog()
+            mining = load_mining_sites()
             states_geo, world_geo = load_geo_data()
         except (OSError, ValueError, zipfile.BadZipFile) as exc:
             messagebox.showerror("Reload failed", str(exc), parent=self)
@@ -1649,7 +1773,8 @@ class EnergyMapApp(tk.Tk):
         self.eia_catalog = eia
         self.project_localities = locations
         self.world_catalog = world
-        self.catalogs = build_catalogs(rankings, operating, eia, locations, world)
+        self.mining_sites = mining
+        self.catalogs = build_catalogs(rankings, operating, eia, locations, world, mining)
         self._update_summary()
         self.atlas.states = tuple(rings_from_features(states_geo))
         self.atlas.countries = tuple(rings_from_features(world_geo))
@@ -1703,7 +1828,7 @@ class EnergyMapApp(tk.Tk):
             self.tree.insert("", "end", iid=key, tags=("even" if index % 2 == 0 else "odd",),
                              values=(rank, display_name or item.get("name", ""),
                                      location_label(item, view),
-                                     item.get("recordType", "Power generation"), label))
+                                     marker_class(item), label))
         if selected is None and self.visible:
             selected = "0"
         if selected is not None:
@@ -1719,6 +1844,8 @@ class EnergyMapApp(tk.Tk):
                       if view == "National top 25"
                       else "Country ranks mix site types; world-layer MW is approximate"
                       if view == "Country rankings"
+                      else "BitcoinVersus.tech-reported mining sites; MW = site, grid or plan capacity, not live draw"
+                      if view in ("Bitcoin mining ≥100 MW", "Bitcoin mining — all sites")
                       else "World plants: approximate general-knowledge figures; verify before citing"
                       if view in GLOBAL_VIEWS
                       else "MW scopes differ; see record details")
@@ -1738,10 +1865,12 @@ class EnergyMapApp(tk.Tk):
         if item:
             self.info.insert("end", str(item.get("name") or "Project") + "\n\n", "heading")
             pairs = (
+                ("Operator", item.get("operator")),
                 ("Country", item.get("country")),
                 ("World region", item.get("region") if item.get("region") != item.get("country") else None),
                 ("State", item.get("state")),
                 ("Category", item.get("recordType", "Power generation")),
+                ("Map type (dot color)", marker_class(item)),
                 ("Technology", item.get("energyType")),
                 ("Project status / evidence", item.get("status")),
                 ("Power measurement scope", item.get("capacityScope")),
@@ -1769,7 +1898,7 @@ class EnergyMapApp(tk.Tk):
             )
             for label, value in pairs:
                 if (value is None or value == "") and label in (
-                    "State", "World region", "Country MW rank (calculated)",
+                    "State", "World region", "Country MW rank (calculated)", "Operator",
                     "State ranking MW (if available)", "National ranking MW (if available)",
                     "State MW rank (calculated)", "National Top 25 position (calculated)",
                     "Original published state rank", "Original published Top 10 rank",
@@ -1788,7 +1917,9 @@ class EnergyMapApp(tk.Tk):
                                  ("State profile", "stateArticle"),
                                  ("National profile", "nationalArticle"),
                                  ("Primary source", "primarySource"),
-                                 ("EIA secondary source", "additionalSource")):
+                                 ("Related BitcoinVersus.tech article"
+                                  if item.get("recordType") == "Bitcoin mining"
+                                  else "EIA secondary source", "additionalSource")):
                 if item.get(field):
                     self.info.insert("end", label + ":  ", "field")
                     self.info.insert("end", str(item[field]) + "\n")
@@ -1819,6 +1950,7 @@ if __name__ == "__main__":
             load_eia_catalog()
             load_project_localities()
             load_world_catalog()
+            load_mining_sites()
         except (OSError, ValueError, zipfile.BadZipFile, UnicodeError) as exc:
             if sys.stderr is not None:
                 print(f"EnergyMap data check failed: {exc}", file=sys.stderr)

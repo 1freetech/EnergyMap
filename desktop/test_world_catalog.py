@@ -3,7 +3,8 @@ import unittest
 
 from energymap import (GLOBAL_VIEWS, US_VIEWS, VIEWS, US_COUNTRY, _validate_world_catalog,
                        build_catalogs, load_data, load_eia_catalog, load_project_localities,
-                       load_world_catalog, location_label, row_display_number, sort_catalog)
+                       load_mining_sites, load_world_catalog, location_label,
+                       row_display_number, sort_catalog)
 
 
 class WorldCatalogTests(unittest.TestCase):
@@ -12,11 +13,12 @@ class WorldCatalogTests(unittest.TestCase):
         cls.plants, cls.projects = load_world_catalog()
         rankings, curated = load_data()
         cls.catalogs = build_catalogs(rankings, curated, load_eia_catalog(),
-                                      load_project_localities(), (cls.plants, cls.projects))
+                                      load_project_localities(), (cls.plants, cls.projects),
+                                      load_mining_sites())
 
     def test_world_layer_counts_and_identity(self):
         self.assertEqual(len(self.plants), 218)
-        self.assertEqual(len(self.projects), 22)
+        self.assertEqual(len(self.projects), 20)
         ids = [r["id"] for r in (*self.plants, *self.projects)]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertTrue(all(r["capacityMW"] >= 1000 for r in self.plants))
@@ -30,7 +32,7 @@ class WorldCatalogTests(unittest.TestCase):
             if row["lat"] is None:
                 self.assertIn("not plotted", row["locationPrecision"])
         unplotted = {r["country"] for r in self.projects if r["lat"] is None}
-        self.assertEqual(unplotted, {"France", "Qatar", "Ghana", "Guinea"})
+        self.assertEqual(unplotted, {"Qatar", "Ghana", "Guinea"})
 
     def test_us_views_unchanged_and_global_views_add_world(self):
         c = self.catalogs
@@ -38,8 +40,8 @@ class WorldCatalogTests(unittest.TestCase):
         self.assertEqual(len(c["All sites"]), 459)
         self.assertEqual(len(c["State rankings"]), 459)
         self.assertEqual(len(c["All ≥1 GW"]), 373)
-        self.assertEqual(len(c["Global — all sites"]), 459 + 218 + 22)
-        self.assertEqual(len(c["Global ≥1 GW"]), 373 + 218 + 1)
+        self.assertEqual(len(c["Global — all sites"]), 459 + 218 + 20 + 90)
+        self.assertEqual(len(c["Global ≥1 GW"]), 373 + 218 + 1 + 3)
         self.assertEqual(len(c["Country rankings"]), len(c["Global — all sites"]))
         self.assertTrue(all(r["country"] == US_COUNTRY for r in c["All sites"]))
         world_ids = {r["id"] for r in (*c["World power plants"], *c["World reported projects"])}
