@@ -81,6 +81,27 @@ class AtlasIntegrityTests(unittest.TestCase):
                 self.assertIsNone(plant["productionMW"])
                 self.assertIsNone(plant["energyMWh"])
 
+    def test_december_refresh_catalog(self):
+        projects = data("world-reported-projects.json")
+        mining = data("bitcoin-mining-sites.json")
+        self.assertGreaterEqual(len(projects), 243)
+        self.assertGreaterEqual(len(mining), 96)
+        all_records = projects + mining
+        self.assertEqual(len({r["id"] for r in all_records}), len(all_records))
+        for row in all_records:
+            self.assertTrue(row["article"].startswith("https://bitcoinversus.tech/"))
+            self.assertTrue(row["status"])
+            self.assertTrue(row["capacityBasis"])
+            self.assertEqual(row.get("lat") is None, row.get("lon") is None)
+            if row.get("lat") is not None:
+                self.assertTrue(-90 <= row["lat"] <= 90)
+                self.assertTrue(-180 <= row["lon"] <= 180)
+            mw = row.get("capacityMW")
+            self.assertTrue(mw is None or (math.isfinite(mw) and mw >= 0))
+        self.assertTrue({"Energy storage", "Grid & transmission", "Fuel & heat",
+                         "Emerging energy", "Power generation", "Data centers / campuses"}
+                        <= {r["recordType"] for r in projects})
+
     def test_no_non_python_application_code(self):
         offenders = [str(p.relative_to(ROOT)) for p in ROOT.rglob("*")
                      if p.is_file() and p.suffix.lower() in NON_PYTHON_PROGRAMS]

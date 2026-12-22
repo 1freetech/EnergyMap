@@ -55,12 +55,12 @@ def marker_class(record):
     if kind == "Data centers / campuses":
         return "AI / data center"
     tech = str(record.get("energyType") or "").casefold()
-    if "nuclear" in tech:
+    if "nuclear" in tech or "fusion" in tech:
         return "Nuclear power"
-    if any(word in tech for word in ("gas", "coal", "oil", "petroleum", "lignite", "diesel")):
+    if "biomass" not in tech and any(word in tech for word in ("gas", "coal", "oil", "petroleum", "lignite", "diesel")):
         return "Fossil power"
     if any(word in tech for word in ("hydro", "solar", "wind", "geotherm", "biomass",
-                                     "pumped", "storage", "battery", "renewable")):
+                                     "pumped", "storage", "battery", "renewable", "wave", "tidal", "waste-to-energy")):
         return "Renewable & storage"
     return "Other power"
 
@@ -514,7 +514,8 @@ GLOBAL_VIEWS = ("Global — all sites", "Global ≥1 GW", "World power plants",
                 "World reported projects", "Bitcoin mining — all sites", "Bitcoin mining ≥100 MW",
                 "Country rankings")
 VIEWS = (*GLOBAL_VIEWS, *US_VIEWS)
-CATEGORY_FILTERS = ("All categories", "Power generation", "Data centers / campuses", "Bitcoin mining")
+CATEGORY_FILTERS = ("All categories", "Power generation", "Energy storage", "Grid & transmission", "Fuel & heat", "Emerging energy", "Data centers / campuses", "Bitcoin mining")
+ALL_TECHNOLOGIES = "All energy sources"
 ALL_STATES = "All states"
 ALL_COUNTRIES = "All countries"
 US_COUNTRY = "United States"
@@ -530,7 +531,7 @@ DATA_PATHS = (*DATA_FILES, OPERATING)
 EIA_PATHS = tuple(f"data/eia2024-1gw-{i:02d}.json" for i in range(1, 8))
 PROJECT_LOCALITY_PATHS = tuple(f"data/project-localities-{i:02d}.json" for i in range(1, 8))
 # World layer: general-knowledge ≥1 GW plants outside the U.S. (three regional
-# parts) plus non-U.S. projects reported by BitcoinVersus.tech.
+# parts) plus worldwide projects reported by BitcoinVersus.tech.
 WORLD_PLANT_PATHS = tuple(f"data/world-1gw-{i:02d}.json" for i in range(1, 4))
 WORLD_PROJECT_PATH = "data/world-reported-projects.json"
 WORLD_PATHS = (*WORLD_PLANT_PATHS, WORLD_PROJECT_PATH)
@@ -1530,6 +1531,7 @@ class EnergyMapApp(tk.Tk):
         self.state = tk.StringVar(value=ALL_COUNTRIES)
         self.region_label = tk.StringVar(value="Country")
         self.category = tk.StringVar(value=CATEGORY_FILTERS[0])
+        self.technology = tk.StringVar(value=ALL_TECHNOLOGIES)
         self.sort_column = "capacity"
         self.sort_desc = True
         self.search = tk.StringVar()
@@ -1570,6 +1572,11 @@ class EnergyMapApp(tk.Tk):
                                            state="readonly", width=25)
         self.category_combo.pack(side="left", padx=(6, 16))
         self.category_combo.bind("<<ComboboxSelected>>", lambda _ev: self.refresh())
+        ttk.Label(second, text="Energy source").pack(side="left")
+        self.technology_combo = ttk.Combobox(second, textvariable=self.technology,
+                                             values=(ALL_TECHNOLOGIES,), state="readonly", width=24)
+        self.technology_combo.pack(side="left", padx=(6, 12))
+        self.technology_combo.bind("<<ComboboxSelected>>", lambda _ev: self.refresh())
         ttk.Button(second, text="Reload data", command=self.reload_from_disk).pack(side="left")
         ttk.Button(second, text="Open source", command=self.open_source).pack(side="left", padx=(8, 0))
         self.search.trace_add("write", lambda *_: self.refresh())
@@ -1682,6 +1689,11 @@ class EnergyMapApp(tk.Tk):
         self.state_combo["values"] = [self._all_regions(), *values]
         if self.state.get() not in self.state_combo["values"]:
             self.state.set(self._all_regions())
+        technologies = sorted({r["energyType"] for r in self.catalogs[self.view.get()]
+                               if isinstance(r.get("energyType"), str) and r["energyType"]})
+        self.technology_combo["values"] = (ALL_TECHNOLOGIES, *technologies)
+        if self.technology.get() not in self.technology_combo["values"]:
+            self.technology.set(ALL_TECHNOLOGIES)
 
     def _sync_map_mode(self):
         """Global datasets open on the globe; U.S. datasets on the state map."""
@@ -1711,12 +1723,12 @@ class EnergyMapApp(tk.Tk):
             self.status_label.configure(wraplength=max(160, remaining))
 
     def _update_summary(self):
-        world = (len(self.catalogs["World power plants"]) + len(self.catalogs["World reported projects"])
-                 + sum(r.get("country") != US_COUNTRY for r in self.catalogs["Bitcoin mining — all sites"]))
-        self.summary.set(f"{len(self.catalogs['Global — all sites']):,} sites worldwide  •  "
-                         f"{len(self.catalogs['All sites']):,} U.S.  •  {world:,} rest of world  •  "
+        rows = self.catalogs["Global — all sites"]
+        usa = sum(r.get("country") == US_COUNTRY for r in rows)
+        self.summary.set(f"{len(rows):,} global records  •  {usa:,} U.S.  •  "
+                         f"{len(rows)-usa:,} rest of world  •  "
                          f"{len(self.catalogs['Global ≥1 GW']):,} ≥1 GW  •  "
-                         f"{len(self.catalogs['Bitcoin mining — all sites']):,} ₿ mining sites  •  "
+                         f"{len(self.catalogs['Bitcoin mining — all sites']):,} ₿ mining records  •  "
                          "MW scopes differ")
 
     RANKED_VIEWS = {"State rankings": "State #", "National top 25": "Top 25 #",
@@ -1752,6 +1764,7 @@ class EnergyMapApp(tk.Tk):
         # view and mistakenly assume source records were never imported.
         self.state.set(self._all_regions())
         self.category.set(CATEGORY_FILTERS[0])
+        self.technology.set(ALL_TECHNOLOGIES)
         self.sort_column, self.sort_desc = "capacity", True
         self._sync_region_filter()
         self._sync_map_mode()
@@ -1788,6 +1801,8 @@ class EnergyMapApp(tk.Tk):
             items = [r for r in items if r.get(field) == self.state.get()]
         if self.category.get() != CATEGORY_FILTERS[0]:
             items = [r for r in items if r.get("recordType") == self.category.get()]
+        if self.technology.get() != ALL_TECHNOLOGIES:
+            items = [r for r in items if r.get("energyType") == self.technology.get()]
         needle = self.search.get().strip().casefold()
         if needle:
             items = [r for r in items if needle in " ".join(
