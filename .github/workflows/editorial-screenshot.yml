@@ -1,0 +1,24 @@
+name: Editorial EnergyMap screenshots
+on:
+  push:
+    branches: ['editorial/energy-map-screenshots-20261224']
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y python3-tk libx11-6 xvfb xauth
+      - run: pip install Pillow
+      - name: Capture actual application
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" python scripts/editorial_screenshots.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: energymap-editorial-screenshots
+          path: editorial-screenshots/*.png
+          if-no-files-found: error
+          retention-days: 7
