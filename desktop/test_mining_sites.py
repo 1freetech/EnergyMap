@@ -16,8 +16,8 @@ class MiningSiteTests(unittest.TestCase):
                                       load_project_localities(), load_world_catalog(), cls.sites)
 
     def test_every_site_is_sourced(self):
-        self.assertEqual(len(self.sites), 90)
-        self.assertEqual(len({r["id"] for r in self.sites}), 90)
+        self.assertEqual(len(self.sites), 96)
+        self.assertEqual(len({r["id"] for r in self.sites}), 96)
         self.assertIn("Bitcoin mining", CATEGORY_FILTERS)
         for row in self.sites:
             self.assertTrue(row["article"].startswith("https://bitcoinversus.tech/"))
@@ -26,16 +26,16 @@ class MiningSiteTests(unittest.TestCase):
                 self.assertTrue(row["state"])
             if row["lat"] is None:
                 self.assertIn("not plotted", row["locationPrecision"])
-        self.assertEqual(sum(r["lat"] is None for r in self.sites), 32)
+        self.assertEqual(sum(r["lat"] is None for r in self.sites), 33)
         self.assertEqual(self.sites[0]["name"], "MARA Matagorda County campus")
         self.assertIsNone(self.sites[-1]["capacityMW"])
 
     def test_mining_view_is_global_only(self):
         c = self.catalogs
-        self.assertEqual(len(c["Bitcoin mining ≥100 MW"]), 24)
+        self.assertEqual(len(c["Bitcoin mining ≥100 MW"]), 25)
         self.assertTrue(all(r["capacityMW"] >= MINING_LARGE_MW for r in c["Bitcoin mining ≥100 MW"]))
         view = c["Bitcoin mining — all sites"]
-        self.assertEqual(len(view), 90)
+        self.assertEqual(len(view), 96)
         ids = {r["id"] for r in view}
         self.assertTrue(ids <= {r["id"] for r in c["Global — all sites"]})
         self.assertFalse(ids & {r["id"] for r in c["All sites"]})
