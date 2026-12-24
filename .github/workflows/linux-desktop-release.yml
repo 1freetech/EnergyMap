@@ -1,0 +1,56 @@
+name: Linux desktop release
+on:
+  push:
+    branches: [release/linux-desktop-20261224]
+    paths: [.github/workflows/linux-desktop-release.yml, desktop/**, data/**, assets/**, scripts/**, tests/**]
+jobs:
+  build-test-release:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Linux Tk and display prerequisites
+        run: sudo apt-get update && sudo apt-get install -y python3-tk libx11-6 xvfb xauth
+      - name: Run desktop regression tests
+        run: python -m unittest discover -s desktop -p "test_*.py" -v
+      - name: Run data integrity tests
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+      - name: Test real Tkinter UI
+        run: xvfb-run -a python desktop/gui_smoke.py
+      - name: Install PyInstaller
+        run: python -m pip install "pyinstaller>=6.11,<7"
+      - name: Build native x86_64 executable
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name EnergyMap --add-data "data:data" --add-data "assets:assets" desktop/energymap.py
+      - name: Package and smoke-test the downloaded entry point
+        run: |
+          set -euo pipefail
+          file dist/EnergyMap
+          test "$(uname -m)" = x86_64
+          test -x dist/EnergyMap
+          mkdir -p release unpacked
+          tar -C dist -czf release/EnergyMap-Linux-x86_64.tar.gz EnergyMap
+          tar -C unpacked -xzf release/EnergyMap-Linux-x86_64.tar.gz
+          test -x unpacked/EnergyMap
+          unpacked/EnergyMap --check-data
+          xvfb-run -a python scripts/package_smoke.py unpacked/EnergyMap --seconds 5
+          (cd release && sha256sum EnergyMap-Linux-x86_64.tar.gz > SHA256SUMS-Linux.txt)
+          (cd release && sha256sum -c SHA256SUMS-Linux.txt)
+      - name: Archive verified Linux package
+        uses: actions/upload-artifact@v4
+        with:
+          name: EnergyMap-Linux-x86_64
+          path: release/*
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish separate Linux release (Windows unchanged)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          notes="$(printf 'EnergyMap Linux x86_64 native PyInstaller application (no Python installation needed). Built on Ubuntu 22.04 from release branch commit %s; source and datasets from the December 21 catalog refresh. Desktop/data regression tests, real Tkinter GUI and extracted executable smoke tests passed.\n\nExtract the tar.gz, then run ./EnergyMap on a compatible 64-bit Linux desktop with graphical system libraries. Check SHA256SUMS-Linux.txt before launch. Unsigned binary. Windows release is separate.\n' "$GITHUB_SHA")"
+          gh release create linux-2026-12-24 release/EnergyMap-Linux-x86_64.tar.gz release/SHA256SUMS-Linux.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "EnergyMap for Linux x86_64 — December 24, 2026" --notes "$notes" --latest=false
+          gh release view linux-2026-12-24 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx 'EnergyMap-Linux-x86_64.tar.gz'
